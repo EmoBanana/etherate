@@ -15,6 +15,7 @@
     "verify": "tsx scripts/verify.ts",
     "ens": "tsx scripts/ens.ts",
     "blox": "tsx scripts/blox.ts",
+    "mcp": "tsx scripts/mcp.ts",
     "sellers": "tsx scripts/sellers.ts",
     "api": "tsx scripts/api.ts",
     "typecheck": "tsc --noEmit",
@@ -24,12 +25,14 @@
     "@types/express": "^5.0.6",
     "@types/node": "^22.0.0",
     "tsx": "^4.23.15",
-    "vitest": "^2.1.0"
+    "vitest": "^2.1.0",
+    "zod": "4.6.7"
   },
   "dependencies": {
     "@bloxchain/contracts": "2.0.0",
     "@bloxchain/sdk": "2.0.2",
     "@hiero-ledger/sdk": "2.90.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@x402/core": "~2.33.0",
     "@x402/express": "~2.33.0",
     "@x402/hedera": "~2.33.0",

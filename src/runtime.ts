@@ -24,6 +24,7 @@ import { Buyer } from "./market/buyer.js";
 import { SellerDirectory } from "./market/directory.js";
 import { marketTools } from "./market/tools.js";
 import { bazaarTools } from "./market/bazaar.js";
+import type { Tool } from "./core/types.js";
 import { viemEnsReader } from "./market/ens.js";
 import { TrackRecord } from "./market/track.js";
 
@@ -111,6 +112,7 @@ export async function createRuntime(config: Config = loadConfig(), opts: { paper
   const planner = config.planner
     ? withFallback(openAiCompatible(config.planner), config.plannerFallback ? openAiCompatible(config.plannerFallback) : undefined)
     : undefined;
+  const mcp = await loadMcpTools(warnings);
 
   const names = sellerNames(config.ensDirectory);
   const bazaarNames = new Map<string, string>();
@@ -128,6 +130,7 @@ export async function createRuntime(config: Config = loadConfig(), opts: { paper
       ...hederaTools({ network, mirror, feed, account: config.operator?.accountId, evm, client: hedera?.client, swapGas: config.swapGas, onTrade: hooks.onTrade }),
       ...marketTools({ directory, buyer, onPurchase: hooks.onPurchase, track }),
       ...bazaarTools({ listing: () => hooks.snapshot?.bazaar ?? [], buyer, onPurchase: hooks.onPurchase }),
+      ...mcp.tools,
     );
 
   const root: AuditLog = config.topicId && hedera ? new HcsLog(hedera.client, config.topicId, network) : new MemoryLog();
@@ -216,8 +219,30 @@ export async function createRuntime(config: Config = loadConfig(), opts: { paper
     name,
     sellers: names,
     tools,
-    close: () => hedera?.client.close(),
+    close: () => {
+      hedera?.client.close();
+      mcp.close();
+    },
   };
+}
+
+/** Every MCP server in mcp.json, connected, as plan tools. Failures become warnings, not crashes. */
+async function loadMcpTools(warnings: string[]): Promise<{ tools: Tool[]; close(): void }> {
+  const { connectMcp, loadMcpConfig, mcpTools } = await import("./mcp/tools.js");
+  const tools: Tool[] = [];
+  const clients: { close(): Promise<void> }[] = [];
+  for (const spec of loadMcpConfig()) {
+    try {
+      const client = await connectMcp(spec);
+      clients.push(client);
+      const r = await mcpTools(spec, client);
+      tools.push(...r.tools);
+      if (r.skipped.length) warnings.push(`MCP ${spec.name}: ${r.tools.length} tool(s) exposed; ${r.skipped.length} kept out (not read-only, not allowed, or over maxTools)`);
+    } catch (err) {
+      warnings.push(`MCP ${spec.name} did not connect: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  return { tools, close: () => clients.forEach((c) => void c.close().catch(() => undefined)) };
 }
 
 /** Score answers whose horizon has passed and publish each score to the audit trail. */

@@ -36,8 +36,12 @@ Jury: 3 of 3 say this matches your goal
 | `api.wallet.balance`, `api.wallet.pay` | read, write | balances; HBAR or token transfers |
 | `api.agents.list`, `api.agents.ask`, `api.agents.track` | read, write, read | x402 seller agents: list, buy an answer, read a track record |
 | `api.time.now`, `api.time.sleep` | read | time; simulated in dry runs |
+| `api.bazaar.list`, `api.bazaar.call` | read, write | other agents' paid x402 services, found in the facilitator's Bazaar |
+| `api.mcp.<server>.<tool>` | read | any MCP server's read-only tools, from `mcp.json` |
 
 Adding a tool means describing its effect; the card, guard, jury and audit trail work for it unchanged.
+
+**MCP servers as code.** Every server in `mcp.json` (same shape as Claude Desktop's, stdio or URL) becomes a typed namespace on `api.mcp`, with its JSON schemas turned into TypeScript for the planner. Only read-only tools are exposed unless a server lists `allow`, because money must move through tools that declare their effect. `cp mcp.example.json mcp.json` adds CoinGecko's free MCP server; `npm run mcp` shows which tools plans can call.
 
 ## Demo sellers
 
