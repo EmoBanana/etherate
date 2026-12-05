@@ -34,7 +34,8 @@ export class HcsLog implements AuditLog {
     const at = new Date().toISOString();
     const text = encode({ v: 1, type, at, ...this.context, ...body });
     const tx = new TopicMessageSubmitTransaction().setTopicId(this.topicId).setMessage(text).setMaxChunks(20);
-    const responses = text.length > 1000 ? await tx.executeAll(this.client) : [await tx.execute(this.client)];
+    // HCS takes 1 KB per chunk; longer messages go as up to 20 chunks the mirror node joins back up.
+    const responses = Buffer.byteLength(text, "utf8") > 1000 ? await tx.executeAll(this.client) : [await tx.execute(this.client)];
     const receipt = await responses[responses.length - 1]!.getReceipt(this.client);
     const txId = responses[0]!.transactionId.toString();
     return {
