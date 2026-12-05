@@ -1,27 +1,91 @@
 # Etherate
 
-Your agent iterates. You sign once.
+**Your agent iterates. You sign once.**
 
-Agent wallets cap what an agent spends, but not what it gets. A job that needs
-several paid agents pays each one separately, win or lose, and a failure halfway
-leaves you paying for nothing.
+Agent wallets cap what an agent spends, not what it gets. A job that needs several paid agents pays each one separately, win or lose, and a failure halfway pays for nothing. And every step either asks the owner again or runs unchecked.
 
-Etherate has the agent write the whole job as one program. The program is
-dry-run to work out its worst case, the owner signs that outcome once, and the
-same program then runs under those limits.
+Etherate has the agent write the whole job as one program, in Code Mode: every tool, MCP server and x402 seller agent is a typed function, and the model writes the program that calls them. Before anything runs, the program is dry-run in six simulated markets, including one where every seller lies. The worst case becomes a short card. The owner signs that card once. The same program, byte for byte, then runs for real under a guard that refuses anything outside the card. Every step lands on a Hedera Consensus Service topic.
 
-## Status
+```
+Goal: Move 30 HBAR into USDC over the next 10 minutes. Consult the sellers first.
+At most leaves: 30 HBAR, 0.12 USDC
+At least arrives: 1.17 USDC
+Paid only to: SaucerSwap, forecast.etherate.eth, volatility.etherate.eth, liquidity.etherate.eth
+Runs for at most: 10 min
+Jury: 3 of 3 say this matches your goal
+```
 
-Early build. What works today, with tests:
+## How it works
 
-- `src/core/preflight.ts` dry-runs a plan in several market scenarios and
-  produces the card the owner signs.
-- `src/core/guard.ts` holds a live run to the signed card: a changed payee, a
-  raised price or a different program is refused.
-- `src/core/executor.ts` runs a plan with nothing in scope except the plan API.
+1. **Plan.** The planner (Gemma 4 on Ollama, Gemini API as fallback) writes one program against typed declarations of every tool. It is told the live price, balances, pool depth and which sellers quoted.
+2. **Dry-run.** The program runs in a sandbox (a worker thread with a fresh V8 context: no `require`, no `fetch`, no `process`, no real clock) against simulated worlds built from live data: steady, rally, slide, crash, whipsaw, and a crash where every seller gives the worst possible answer. Time is simulated, so an hour-long plan dry-runs in milliseconds. A draft that throws, overspends or runs too long goes back to the planner with the reason.
+3. **Card.** The worst case across worlds: the most of each asset that can leave, the least that must arrive, who can be paid and how much, and how long it can run.
+4. **Jury (optional).** Three jurors from different model families read the program and the card and vote whether it does what the goal says and nothing else. Votes are sealed (hash committed to Hedera before any vote is revealed) and the card shows the tally and any dissent.
+5. **Sign once.** The owner signs the card with MetaMask (EIP-191), or approves in the terminal.
+6. **Run.** The signed program runs live. Every write declares its effect first; the guard admits it only if the running totals stay inside the card. A different program, a raised seller price or a changed payee is refused.
+7. **Receipts.** Plans, cards, sealed votes, signatures, every step and every payment go to an HCS topic. Measurable seller answers (forecasts, volatility) are scored against what the market then did, building each seller's track record; plans can read it with `api.agents.track`. Trades are benchmarked against plain DCA over the same window.
+
+## The tools a plan can call
+
+| Tool | Kind | What it does |
+| --- | --- | --- |
+| `api.market.price`, `api.market.candles` | read | HBAR/USD from exchange candles (Coinbase, OKX fallback) |
+| `api.dex.quote` | read | SaucerSwap V2 quote, simulated on the mirror node |
+| `api.dex.swap` | write | SaucerSwap V2 swap with a required minimum output |
+| `api.wallet.balance`, `api.wallet.pay` | read, write | balances; HBAR or token transfers |
+| `api.agents.list`, `api.agents.ask`, `api.agents.track` | read, write, read | x402 seller agents: list, buy an answer, read a track record |
+| `api.time.now`, `api.time.sleep` | read | time; simulated in dry runs |
+
+Adding a tool means describing its effect; the card, guard, jury and audit trail work for it unchanged.
+
+## Demo sellers
+
+Three x402 seller agents on Hedera, paid in USDC through a facilitator (Blocky402 by default):
+
+- `forecast.etherate.eth`: HBAR direction and range for the next N minutes, 0.02 USDC
+- `volatility.etherate.eth`: realized volatility, regime and suggested tranches, 0.01 USDC
+- `liquidity.etherate.eth`: SaucerSwap price impact by size, 0.01 USDC
+
+The jury is a fourth seller (`jury.etherate.eth`) that any agent can pay for a plan check or work check. Payment settles only after an answer is delivered, so a failed answer costs nothing.
+
+## Run it (macOS)
+
+Needs Node 20+, and Ollama for local models.
+
+```bash
+git clone https://github.com/EmoBanana/etherate && cd etherate
+npm install
+cp .env.example .env          # fill in the account, key, owner and models
+ollama pull gemma4            # the planner
+npm run setup                 # USDC association, audit topic, seller and jury accounts
+npm run doctor                # checks models, facilitator, pools, prices and balances
+npm start                     # sellers, jury and the API on http://localhost:8787
+```
+
+Then, in a second terminal:
+
+```bash
+npm run job -- "Move 30 HBAR into USDC over the next 10 minutes. Consult the sellers first."
+```
+
+Test HBAR: <https://portal.hedera.com/faucet>. Test USDC (sellers are paid in it): <https://faucet.circle.com>, network Hedera Testnet. `npm run pools` shows which SaucerSwap testnet pools exist and how deep they are.
 
 ## Develop
 
-    npm install
-    npm run typecheck
-    npm test
+```bash
+npm run typecheck
+npm test
+```
+
+The HTTP API is documented in [docs/API.md](docs/API.md), with real responses in [docs/samples](docs/samples).
+
+| Path | What is there |
+| --- | --- |
+| `src/core` | sandbox, dry runs, card, guard, signed run |
+| `src/agent` | planner, simulated worlds, live snapshot, DCA benchmark |
+| `src/jury` | sealed commit-reveal jury, as a library and as an x402 seller |
+| `src/market` | x402 seller kit, buyer, directory, track records, market tools |
+| `src/hedera` | SDK client, HCS audit log, SaucerSwap, wallet, Hedera tools |
+| `src/jobs` | the job service and its API views |
+| `src/api` | the HTTP API |
+| `scripts` | setup, doctor, pools, job, start |
