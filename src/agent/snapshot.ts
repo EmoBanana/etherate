@@ -89,16 +89,44 @@ export async function takeSnapshot(d: SnapshotDeps): Promise<MarketSnapshot> {
   };
 }
 
+/** A worked example of the style, for a different goal, so smaller models see the idioms. */
+export const EXAMPLE_PLAN = `const sellers = await api.agents.list({});
+const forecaster = sellers.find((s) => s.name.startsWith("forecast."));
+let expectRise = false;
+if (forecaster) {
+  const record = await api.agents.track({ seller: forecaster.name });
+  const f = await api.agents.ask({ seller: forecaster.name, question: "HBAR over the next 10 minutes?", input: { horizonMinutes: 10 } });
+  const trust = record.score === null ? 0.5 : record.score; // weight a seller by its track record
+  expectRise = f.direction === "up" && f.confidence * trust > 0.3;
+}
+const half = 10n * 10n ** 8n; // 10 HBAR in tinybars
+const done = [];
+for (let i = 0; i < 2; i++) {
+  if (i === 0 && expectRise) await api.time.sleep({ seconds: 300 });
+  const q = await api.dex.quote({ sell: "HBAR", buy: "USDC", sellAmount: half });
+  const minBuyAmount = (q.buyAmount * 98n) / 100n; // accept at most 2% slippage
+  try {
+    const r = await api.dex.swap({ sell: "HBAR", buy: "USDC", sellAmount: half, minBuyAmount });
+    done.push({ sold: half, bought: r.bought });
+  } catch (e) {
+    console.log("skipped a swap: " + e.message);
+  }
+  if (i === 0) await api.time.sleep({ seconds: 300 });
+}
+return { swaps: done.length, done };
+`;
+
+const EXAMPLE = `Example of a well-formed plan, for a different goal ("Sell 20 HBAR for USDC in two halves five minutes apart; wait first if a trusted forecast expects a rise"):
+\`\`\`js
+${EXAMPLE_PLAN}\`\`\``;
+
 /** What the planner is told about the world before it writes the plan. */
 export function describeWorld(snap: MarketSnapshot, d: { network: Network; account?: string; directory: SellerDirectory; track?: TrackRecord; paths: { name: string; summary: string }[] }): string {
   const bal = Object.entries(snap.balances)
     .map(([a, v]) => formatAmount(a, v))
     .join(", ");
   const venue = snap.venue
-    .map((c) => {
-      const p = c.points[c.points.length - 1]!;
-      return `${formatAmount(c.sell, p.sellAmount)} -> ${formatAmount(c.buy, p.buyAmount)} (fee tier ${c.fee / 10_000}%)`;
-    })
+    .map((c) => `${c.points.map((p) => `${formatAmount(c.sell, p.sellAmount)} -> ${formatAmount(c.buy, p.buyAmount)}`).join(", ")} (fee tier ${c.fee / 10_000}%)`)
     .join("; ");
   const quoted = [...snap.sellerQuotes.keys()];
   const sellers = d.directory.describe();
@@ -112,11 +140,14 @@ export function describeWorld(snap: MarketSnapshot, d: { network: Network; accou
     `Network: ${d.network}. The agent account is ${d.account ?? "not configured"}.`,
     `Balances: ${bal || "unknown"}.`,
     `HBAR is $${snap.price.toFixed(5)} (${snap.priceSource}, one-minute candles).`,
-    venue ? `SaucerSwap right now: ${venue}. Quotes move with the market; always quote before swapping.` : "SaucerSwap returned no quotes right now.",
+    venue
+      ? `SaucerSwap right now: ${venue}. Bigger trades get worse prices, so keep each swap small next to the pool. Quotes move with the market; always quote right before swapping.`
+      : "SaucerSwap returned no quotes right now.",
     sellers,
     quoted.length ? `Sellers that quoted just now: ${quoted.join(", ")}.` : "No seller quoted just now; do not plan on buying answers.",
     records.length ? `Track records so far: ${records.join("; ")}.` : "",
     `Before the owner signs, the plan is dry-run in these simulated worlds, with simulated time: ${d.paths.map((p) => `${p.name} (${p.summary})`).join("; ")}. Seller answers there are simulated too, and in one world every seller is wrong.`,
+    EXAMPLE,
   ]
     .filter(Boolean)
     .join("\n");

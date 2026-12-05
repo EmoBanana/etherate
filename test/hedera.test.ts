@@ -113,3 +113,51 @@ describe("simulated worlds", () => {
     expect(ask("crash, sellers wrong", "forecast.etherate.eth", 300_000).direction).toBe("up");
   });
 });
+
+describe("the planner's worked example", () => {
+  it("runs in every simulated world with real tools, sellers included", async () => {
+    const { EXAMPLE_PLAN } = await import("../src/agent/snapshot.js");
+    const { SellerDirectory } = await import("../src/market/directory.js");
+    const { marketTools } = await import("../src/market/tools.js");
+    const { TrackRecord } = await import("../src/market/track.js");
+    const { Buyer } = await import("../src/market/buyer.js");
+    const { sellerApp } = await import("../src/market/seller.js");
+    const { FakeFacilitator, fakeSigner, listen } = await import("./helpers/x402.js");
+    const srv = await listen(
+      sellerApp(
+        {
+          name: "forecast.etherate.eth",
+          service: "HBAR price forecast",
+          network: "hedera:testnet",
+          payTo: "0.0.5001",
+          price: { asset: "USDC", amount: 20_000n },
+          input: "{ horizonMinutes?: number }",
+          output: "{ direction: 'up' | 'down' | 'flat'; confidence: number }",
+          measurable: true,
+          answer: async () => ({}),
+        },
+        new FakeFacilitator(),
+      ),
+    );
+    try {
+      const directory = new SellerDirectory([{ name: "forecast.etherate.eth", url: srv.url }]);
+      await directory.refresh();
+      const quote = await new Buyer({ network: "hedera:testnet", signer: fakeSigner }).quote(directory.askUrl("forecast.etherate.eth"));
+      const toolset = new Toolset().add(
+        ...hederaTools({ network: "hedera:testnet", mirror: new MirrorNode("http://mirror.invalid"), feed: fakeFeed() }),
+        ...marketTools({ directory, track: new TrackRecord() }),
+      );
+      const scenarios = buildScenarios(snapshot({ sellerQuotes: new Map([["forecast.etherate.eth", quote]]) }));
+      const { card, runs } = await preflight({ executor, toolset, goal: "Sell 20 HBAR in two halves", code: EXAMPLE_PLAN, scenarios });
+      expect(runs).toHaveLength(6);
+      expect(card.maxOut).toEqual({ HBAR: 20n * 10n ** 8n, USDC: 20_000n });
+      expect(Object.keys(card.recipients).sort()).toEqual(["0.0.1414040", "0.0.5001"]);
+      // In the world where the forecaster lies about a rise during a crash, the plan waits first.
+      const wrong = runs.find((r) => r.scenario === "crash, sellers wrong")!;
+      expect(wrong.elapsedMs).toBe(600_000);
+      expect(runs.find((r) => r.scenario === "crash")!.elapsedMs).toBe(300_000);
+    } finally {
+      await srv.close();
+    }
+  });
+});

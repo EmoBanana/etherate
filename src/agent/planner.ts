@@ -13,6 +13,8 @@ The program is the body of an async function. It is first dry-run against severa
 - Do only what the goal asks. Every write shows up on the owner's card, and anything the goal does not need will be rejected.
 - Use only \`api\` and \`console.log\`. There is no fetch, require, process, timers, Date or other globals; read and pass time with \`api.time\` when it exists, because dry runs simulate it.
 - A write that fails throws. Catch it when the plan should carry on without it.
+- Pass an object to every function, \`{}\` when it takes no arguments.
+- Keep it short and plain: no helper libraries, no classes, under about 60 lines.
 - Return a short plain object that says what you did.
 
 Functions:
