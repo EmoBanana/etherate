@@ -15,6 +15,8 @@ export interface SellerSpec {
   input: string;
   output: string;
   measurable: boolean;
+  /** A typical answer, published in the manifest so buyers can simulate this seller. */
+  example?: unknown;
   /** Produce the answer. Throwing (or any error) means the buyer is not charged. */
   answer(question: string, input: unknown): Promise<unknown>;
 }
@@ -30,6 +32,7 @@ export function manifestOf(spec: SellerSpec): SellerManifest {
     input: spec.input,
     output: spec.output,
     measurable: spec.measurable,
+    ...(spec.example === undefined ? {} : { example: spec.example }),
   };
 }
 

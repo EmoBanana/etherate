@@ -48,28 +48,63 @@ export interface SwapQuote {
   fee: number;
 }
 
-/** Best output across fee tiers, from QuoterV2 simulated on the mirror node (free). */
+/**
+ * Best output across fee tiers, simulated on the mirror node (free). QuoterV2
+ * first; where it cannot quote (on testnet it is not associated with every
+ * token), the swap itself is simulated from `from`, an account that could
+ * make it. That simulation is exact: fees, depth and tick crossings included.
+ */
 export async function quoteExactInput(
   mirror: MirrorNode,
   network: Network,
-  args: { sell: Asset; buy: Asset; sellAmount: bigint; fees?: readonly number[] },
+  args: { sell: Asset; buy: Asset; sellAmount: bigint; fees?: readonly number[]; from?: `0x${string}` },
 ): Promise<SwapQuote> {
+  const fees = args.fees ?? FEE_TIERS;
   const quoter = entityToEvm(SAUCERSWAP[network].quoter);
-  const results = await Promise.all(
-    (args.fees ?? FEE_TIERS).map(async (fee) => {
-      try {
-        const data = encodeFunctionData({ abi: QUOTER_ABI, functionName: "quoteExactInput", args: [encodePath(network, args.sell, args.buy, fee), args.sellAmount] });
-        const raw = await mirror.call(quoter, data);
-        const [amountOut] = decodeFunctionResult({ abi: QUOTER_ABI, functionName: "quoteExactInput", data: raw });
-        return { fee, out: amountOut };
-      } catch {
-        return null;
-      }
-    }),
-  );
-  const best = results.filter((r): r is { fee: number; out: bigint } => r !== null && r.out > 0n).sort((a, b) => (b.out > a.out ? 1 : -1))[0];
+  const viaQuoter = async (fee: number) => {
+    const data = encodeFunctionData({ abi: QUOTER_ABI, functionName: "quoteExactInput", args: [encodePath(network, args.sell, args.buy, fee), args.sellAmount] });
+    const [amountOut] = decodeFunctionResult({ abi: QUOTER_ABI, functionName: "quoteExactInput", data: await mirror.call(quoter, data) });
+    return amountOut;
+  };
+  const viaSwap = async (fee: number) => {
+    const from = args.from!;
+    const { data, value } = swapCalldata(network, { ...args, minBuyAmount: 1n, fee, recipient: from, deadline: BigInt(Math.floor(Date.now() / 1000) + 600) });
+    const raw = await mirror.call(entityToEvm(SAUCERSWAP[network].router), data, { from, value });
+    const out = decodeSwapOutput(raw, args.sell, args.buy);
+    if (out === null) throw new Error("unreadable simulation result");
+    return out;
+  };
+  const attempt = async (q: (fee: number) => Promise<bigint>) =>
+    (
+      await Promise.all(
+        fees.map(async (fee) => {
+          try {
+            return { fee, out: await q(fee) };
+          } catch {
+            return null;
+          }
+        }),
+      )
+    )
+      .filter((r): r is { fee: number; out: bigint } => r !== null && r.out > 0n)
+      .sort((a, b) => (b.out > a.out ? 1 : -1))[0];
+  let best = await attempt(viaQuoter);
+  if (!best && args.from) best = await attempt(viaSwap);
   if (!best) throw new Error(`no SaucerSwap pool quotes ${args.sell} to ${args.buy} on ${network}`);
   return { sell: args.sell, buy: args.buy, sellAmount: args.sellAmount, buyAmount: best.out, fee: best.fee };
+}
+
+/** The amount out from the router's return data: multicall wraps exactInput when HBAR is on either side. */
+export function decodeSwapOutput(hex: `0x${string}`, sell: Asset, buy: Asset): bigint | null {
+  try {
+    if (sell === "HBAR" || buy === "HBAR") {
+      const results = decodeFunctionResult({ abi: ROUTER_ABI, functionName: "multicall", data: hex });
+      return decodeFunctionResult({ abi: ROUTER_ABI, functionName: "exactInput", data: results[0]! });
+    }
+    return decodeFunctionResult({ abi: ROUTER_ABI, functionName: "exactInput", data: hex });
+  } catch {
+    return null;
+  }
 }
 
 /**

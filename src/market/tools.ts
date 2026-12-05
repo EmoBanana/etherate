@@ -1,10 +1,11 @@
 import type { SettleResponse } from "@x402/core/types";
 import { formatAmount } from "../core/assets.js";
 import { fromScenario } from "../core/toolset.js";
-import type { Tool } from "../core/types.js";
+import type { Moment, Tool } from "../core/types.js";
 import { hashscan } from "../hedera/ids.js";
 import type { Buyer, SellerQuote } from "./buyer.js";
 import type { SellerDirectory } from "./directory.js";
+import type { TrackRecord, TrackSummary } from "./track.js";
 
 /** What a dry run needs to know about a seller: its real quote and a hypothetical answer. */
 export interface AskFixture {
@@ -32,7 +33,7 @@ const feeLabel = (seller: string, asset: string, amount: bigint) => {
 };
 
 /** The general market tools: any x402 seller in the directory becomes callable from a plan. */
-export function marketTools(opts: { directory: SellerDirectory; buyer?: Buyer; onPurchase?: (p: Purchase) => void }): Tool[] {
+export function marketTools(opts: { directory: SellerDirectory; buyer?: Buyer; onPurchase?: (p: Purchase) => void; track?: TrackRecord }): Tool[] {
   const ask: Tool<AskArgs, unknown> = {
     name: "agents.ask",
     kind: "write",
@@ -40,7 +41,7 @@ export function marketTools(opts: { directory: SellerDirectory; buyer?: Buyer; o
     input: "{ seller: string; question: string; input?: object }",
     output: "any",
     dry: (a, ctx) => {
-      const s = fromScenario<AskFixture>(ctx.scenario, "agents.ask", a);
+      const s = fromScenario<AskFixture>(ctx.scenario, "agents.ask", a, ctx.clock);
       ctx.record({ tool: "agents.ask", out: [{ asset: s.quote.asset, amount: s.quote.amount, to: s.quote.payTo }], in: [], label: feeLabel(a.seller, s.quote.asset, s.quote.amount) });
       return s.answer;
     },
@@ -65,7 +66,27 @@ export function marketTools(opts: { directory: SellerDirectory; buyer?: Buyer; o
     dry: () => listing(opts.directory),
     live: async () => listing(opts.directory),
   };
-  return [ask, list];
+  const tools: Tool[] = [ask, list];
+  if (opts.track) {
+    const track = opts.track;
+    const record: Tool<unknown, TrackSummary> = {
+      name: "agents.track",
+      kind: "read",
+      description: "A seller's track record: how its past measurable answers scored against what the market then did, from 0 (wrong) to 1 (right).",
+      input: "{ seller: string }",
+      output: "{ seller: string; answers: number; scored: number; score: number | null; recent: number[] }",
+      dry: (a) => track.summary(sellerOf(a)),
+      live: async (a) => track.summary(sellerOf(a)),
+    };
+    tools.push(record);
+  }
+  return tools;
+}
+
+function sellerOf(a: unknown): string {
+  const s = a && typeof a === "object" ? (a as { seller?: unknown }).seller : undefined;
+  if (typeof s !== "string" || !s) throw new Error("seller is required");
+  return s;
 }
 
 function listing(d: SellerDirectory) {
@@ -82,10 +103,10 @@ function listing(d: SellerDirectory) {
  * Scenario data for agents.ask: real quotes fetched before the dry run, and a
  * hypothetical answer per seller for this scenario.
  */
-export function askScenario(quotes: Map<string, SellerQuote>, answer: (seller: string, input: unknown) => unknown) {
-  return (a: AskArgs): AskFixture => {
+export function askScenario(quotes: Map<string, SellerQuote>, answer: (seller: string, input: unknown, at: Moment) => unknown) {
+  return (a: AskArgs, at: Moment): AskFixture => {
     const q = quotes.get(a.seller);
     if (!q) throw new Error(`no quote for seller ${a.seller}; is it in the directory and online?`);
-    return { quote: { payTo: q.payTo, asset: q.asset, amount: q.amount }, answer: answer(a.seller, a.input) };
+    return { quote: { payTo: q.payTo, asset: q.asset, amount: q.amount }, answer: answer(a.seller, a.input, at) };
   };
 }

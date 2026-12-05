@@ -15,4 +15,6 @@ export interface SellerManifest {
    * forecast). Measurable answers are scored, never sent to the jury.
    */
   measurable: boolean;
+  /** A typical answer, used to simulate this seller in dry runs. */
+  example?: unknown;
 }

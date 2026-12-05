@@ -13,7 +13,13 @@ export function evmToEntity(address: string): string {
   return `0.0.${BigInt("0x" + hex).toString()}`;
 }
 
+/** "0.0.123@1700000000.000000001" -> "0.0.123-1700000000-000000001", the form explorers and the mirror node use. */
+export function mirrorTxId(txId: string): string {
+  const m = /^(\d+\.\d+\.\d+)@(\d+)\.(\d+)$/.exec(txId.trim());
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : txId.trim();
+}
+
 export function hashscan(network: string, kind: "transaction" | "topic" | "account" | "token" | "contract", id: string): string {
   const net = network.endsWith("mainnet") ? "mainnet" : "testnet";
-  return `https://hashscan.io/${net}/${kind}/${encodeURIComponent(id)}`;
+  return `https://hashscan.io/${net}/${kind}/${encodeURIComponent(kind === "transaction" ? mirrorTxId(id) : id)}`;
 }

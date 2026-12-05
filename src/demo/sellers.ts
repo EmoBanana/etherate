@@ -14,6 +14,8 @@ export interface DemoSellerConfig {
   mirror: MirrorNode;
   /** ENS-style names; default forecast.etherate.eth and so on. */
   names?: { forecast?: string; volatility?: string; liquidity?: string };
+  /** A funded account's EVM address to simulate swaps from, where the pool quoter cannot quote. */
+  simulateFrom?: `0x${string}`;
 }
 
 const clamp = (x: unknown, lo: number, hi: number, dflt: number) => {
@@ -71,7 +73,7 @@ export function demoSellers(cfg: DemoSellerConfig): SellerSpec[] {
         const sizes = Array.isArray(i.sizes) && i.sizes.length
           ? i.sizes.slice(0, 8).map((s) => BigInt(String(s)))
           : ["10", "50", "100", "250", "500", "1000"].map((h) => toUnits(sell, h));
-        return liquidity(async (amount) => (await quoteExactInput(cfg.mirror, cfg.network, { sell, buy, sellAmount: amount })).buyAmount, { sell, buy, sizes });
+        return liquidity(async (amount) => (await quoteExactInput(cfg.mirror, cfg.network, { sell, buy, sellAmount: amount, from: cfg.simulateFrom })).buyAmount, { sell, buy, sizes });
       },
     },
   ];

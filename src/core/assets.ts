@@ -12,6 +12,7 @@ export interface AssetInfo {
 const registry = new Map<Asset, AssetInfo>([
   ["HBAR", { symbol: "HBAR", decimals: 8, ids: { "hedera:testnet": "0.0.0", "hedera:mainnet": "0.0.0" } }],
   ["USDC", { symbol: "USDC", decimals: 6, ids: { "hedera:testnet": "0.0.429274", "hedera:mainnet": "0.0.456858" } }],
+  ["SAUCE", { symbol: "SAUCE", decimals: 6, ids: { "hedera:testnet": "0.0.1183558", "hedera:mainnet": "0.0.731861" } }],
 ]);
 
 export function registerAsset(info: AssetInfo): void {
