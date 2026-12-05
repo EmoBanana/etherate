@@ -30,6 +30,10 @@ Poll `GET /jobs/:id` every second or two, or listen to `GET /jobs/:id/events`.
 
 Network, the owner address that must sign, the agent account, the explorer base, the planner model, the audit topic and the jury seats with check prices. Show `jury.warnings` to the person setting it up. Sample: [`config.json`](samples/config.json).
 
+### `GET /stats`
+
+Totals for a dashboard: jobs, completed jobs, what sellers were paid out of escrow and what was refunded, and what Etherate earned (its cut at settlement, and jury fees).
+
 ### `GET /sellers`
 
 The seller agents in the directory, refreshed on each call: name, URL, what they sell, `status` (`online`/`offline`), `price` (with `payTo`), `measurable`, and `track` (answers, scored, mean score 0 to 1) for measurable sellers.
@@ -96,4 +100,5 @@ Every error is `{ "error": "message" }` with a status code: `400` bad input, `40
 | `run.trades`, `run.purchases` | swaps and paid answers, with links |
 | `run.arrived` | whether the writes that went through guarantee the signed minimums |
 | `run.benchmark` | the agent's average sell price against plain DCA over the same window, in basis points |
+| `settlement` | for sellers paid through escrow: `waiting` until every answer can be judged (`settleAfter`), then `settled` with each seller's `payouts` (amount, `quality` 0 to 1 and `why`), Etherate's `fee`, the `refund` and the one transfer's `link` |
 | `audit` | the Hedera Consensus Service topic and every message written for this job |

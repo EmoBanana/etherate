@@ -102,6 +102,25 @@ export interface BenchmarkView {
   edgeBps: number;
 }
 
+/** Sellers paid into escrow are paid by quality once every answer can be judged, in one transfer. */
+export interface SettlementView {
+  status: "waiting" | "settled" | "failed";
+  /** When every answer can be judged (forecast horizons passed). */
+  settleAfter: string;
+  escrow: string;
+  deposits: { seller: string; paid: AmountView; measurable: boolean; txId?: string; link?: string }[];
+  /** Once settled: what each seller earned, and why. */
+  payouts: { seller: string; to: string; paid: AmountView; quality: number; why: string }[];
+  /** Etherate's cut of what sellers earned. */
+  fee: AmountView[];
+  /** What sellers did not earn, back to the agent. */
+  refund: AmountView[];
+  txId?: string;
+  link?: string;
+  settledAt?: string;
+  error?: string;
+}
+
 export interface FeeView {
   kind: "plan" | "work";
   paid: AmountView;
@@ -139,8 +158,18 @@ export interface JobView {
   /** Present once the card is ready. `owner` is empty when the server has no OWNER_ADDRESS. */
   signing?: { owner: string; message: string; expiresAt: string; signedAt?: string; by?: "owner" | "local" };
   run?: RunView;
+  settlement?: SettlementView;
   audit: AuditView;
   error?: string;
+}
+
+export interface StatsView {
+  jobs: number;
+  completed: number;
+  /** Seller fees paid out of escrow by quality, and refunded to agents. */
+  sellers: { paid: AmountView[]; refunded: AmountView[]; settlements: number };
+  /** What Etherate earned: its cut at settlement and jury fees. */
+  revenue: { marketFees: AmountView[]; juryFees: AmountView[] };
 }
 
 export interface SellerView {

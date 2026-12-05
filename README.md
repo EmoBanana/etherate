@@ -23,7 +23,8 @@ Jury: 3 of 3 say this matches your goal
 4. **Jury (optional).** Three jurors from different model families read the program and the card and vote whether it does what the goal says and nothing else. Votes are sealed (hash committed to Hedera before any vote is revealed) and the card shows the tally and any dissent.
 5. **Sign once.** The owner signs the card with MetaMask (EIP-191), or approves in the terminal.
 6. **Run.** The signed program runs live. Every write declares its effect first; the guard admits it only if the running totals stay inside the card. A different program, a raised seller price or a changed payee is refused.
-7. **Receipts.** Plans, cards, sealed votes, signatures, every step and every payment go to an HCS topic. Measurable seller answers (forecasts, volatility) are scored against what the market then did, building each seller's track record; plans can read it with `api.agents.track`. Trades are benchmarked against plain DCA over the same window.
+7. **Settle by quality.** Sellers' fees go into escrow when they answer. Once every answer can be judged (a forecast's horizon has passed), one atomic Hedera transfer pays each seller by quality: measurable answers by their score against the market, others by the jury's work check. Etherate keeps 10% of what sellers earn; what they did not earn goes back to the agent.
+8. **Receipts.** Plans, cards, sealed votes, signatures, every step and every payment go to an HCS topic. Measurable seller answers (forecasts, volatility) are scored against what the market then did, building each seller's track record; plans can read it with `api.agents.track`. Trades are benchmarked against plain DCA over the same window.
 
 ## The tools a plan can call
 
@@ -46,7 +47,7 @@ Three x402 seller agents on Hedera, paid in USDC through a facilitator (Blocky40
 - `volatility.etherate.eth`: realized volatility, regime and suggested tranches, 0.01 USDC
 - `liquidity.etherate.eth`: SaucerSwap price impact by size, 0.01 USDC
 
-The jury is a fourth seller (`jury.etherate.eth`) that any agent can pay for a plan check or work check. Payment settles only after an answer is delivered, so a failed answer costs nothing.
+The jury is a fourth seller (`jury.etherate.eth`) that any agent can pay for a plan check or work check. Payment settles only after an answer is delivered, so a failed answer costs nothing. The three demo sellers take their fees into escrow and are paid by quality when each job settles (`npm start` settles due jobs every minute; `npm run settle` does it by hand).
 
 ## Run it (macOS)
 

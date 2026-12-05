@@ -25,6 +25,16 @@ export interface State {
   sellers?: { forecast: string; volatility: string; liquidity: string };
   /** Account that receives jury fees. */
   jury?: string;
+  /** Holds sellers' fees until a job settles. */
+  escrow?: string;
+  /** Receives Etherate's cut at settlement. */
+  treasury?: string;
+}
+
+/** Keys for the accounts `npm run setup` created. Kept out of git. */
+export function readKeys(): Record<string, { accountId: string; privateKey: string }> {
+  const p = join(STATE_DIR, "keys.json");
+  return existsSync(p) ? (JSON.parse(readFileSync(p, "utf8")) as Record<string, { accountId: string; privateKey: string }>) : {};
 }
 
 export const STATE_DIR = ".etherate";
@@ -48,6 +58,11 @@ export interface Config {
   sellers: { name: string; url: string }[];
   sellerAccounts?: State["sellers"];
   juryAccount?: string;
+  /** The escrow account and its key, for paying sellers at settlement. */
+  escrow?: { accountId: string; privateKey: string };
+  treasuryAccount?: string;
+  /** Etherate's cut of what sellers earn, in basis points. */
+  marketFeeBps: number;
   planner?: ModelConfig;
   plannerFallback?: ModelConfig;
   jurors: ModelConfig[];
@@ -85,6 +100,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     sellers,
     sellerAccounts: state.sellers,
     juryAccount: env.JURY_ACCOUNT_ID || state.jury,
+    escrow: state.escrow && readKeys().escrow?.accountId === state.escrow ? readKeys().escrow : undefined,
+    treasuryAccount: state.treasury,
+    marketFeeBps: Number(env.MARKET_FEE_BPS || 1000),
     planner: modelFromEnv("PLANNER_", env) ?? undefined,
     plannerFallback: modelFromEnv("PLANNER_FALLBACK_", env) ?? undefined,
     jurors,

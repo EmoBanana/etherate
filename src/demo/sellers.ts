@@ -16,6 +16,8 @@ export interface DemoSellerConfig {
   names?: { forecast?: string; volatility?: string; liquidity?: string };
   /** A funded account's EVM address to simulate swaps from, where the pool quoter cannot quote. */
   simulateFrom?: `0x${string}`;
+  /** Take fees into this escrow; sellers are then paid by quality when each job settles. */
+  escrow?: string;
 }
 
 const clamp = (x: unknown, lo: number, hi: number, dflt: number) => {
@@ -42,6 +44,7 @@ export function demoSellers(cfg: DemoSellerConfig): SellerSpec[] {
       output:
         "{ price: number; horizonMinutes: number; direction: 'up' | 'down' | 'flat'; expectedChangePct: number; low: number; high: number; confidence: number; asOf: string }",
       measurable: true,
+      escrow: cfg.escrow,
       answer: async (_q, input) => forecast(await cfg.feed.candles(61), clamp(obj(input).horizonMinutes, 1, 240, 15)),
     },
     {
@@ -54,6 +57,7 @@ export function demoSellers(cfg: DemoSellerConfig): SellerSpec[] {
       output:
         "{ horizonMinutes: number; horizonPct: number; annualizedPct: number; regime: 'low' | 'normal' | 'high'; suggestedTranches: number; asOf: string }",
       measurable: true,
+      escrow: cfg.escrow,
       answer: async (_q, input) => volatility(await cfg.feed.candles(61), clamp(obj(input).horizonMinutes, 1, 240, 15)),
     },
     {
@@ -66,6 +70,7 @@ export function demoSellers(cfg: DemoSellerConfig): SellerSpec[] {
       output:
         "{ sell: Asset; buy: Asset; points: { sellAmount: string; buyAmount: string; impactBps: number }[]; maxTrancheUnder50bps: string; asOf: string }",
       measurable: false,
+      escrow: cfg.escrow,
       answer: async (_q, input) => {
         const i = obj(input);
         const sell = typeof i.sell === "string" ? i.sell : "HBAR";

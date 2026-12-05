@@ -138,6 +138,10 @@ export class TrackRecord {
     };
   }
 
+  get(id: string): AnswerRecord | undefined {
+    return this.records.find((r) => r.id === id);
+  }
+
   all(): readonly AnswerRecord[] {
     return this.records;
   }

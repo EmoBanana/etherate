@@ -1,4 +1,5 @@
-import type { AmountView, CardView, JobView, PurchaseView, SellerView, TradeView, VerdictView } from "../api/types.js";
+import type { AmountView, CardView, JobView, PurchaseView, SellerView, SettlementView, TradeView, VerdictView } from "../api/types.js";
+import type { Settlement } from "../market/escrow.js";
 import { formatAmount, type Network } from "../core/assets.js";
 import { duration } from "../core/card.js";
 import type { Asset, Card } from "../core/types.js";
@@ -55,8 +56,29 @@ export function verdictView(v: Verdict): VerdictView {
   };
 }
 
+export function settlementView(s: Settlement, network: Network): SettlementView {
+  const list = (m: Record<string, bigint> | undefined) => (m ? amounts(m) : []);
+  return {
+    status: s.status,
+    settleAfter: new Date(s.settleAfter).toISOString(),
+    escrow: s.escrow,
+    deposits: s.deposits.map((d) => ({
+      seller: d.seller,
+      paid: amountView(d.asset, d.amount),
+      measurable: d.measurable,
+      ...(d.txId ? { txId: d.txId, link: hashscan(network, "transaction", d.txId) } : {}),
+    })),
+    payouts: (s.plan?.payouts ?? []).map((p) => ({ seller: p.seller, to: p.to, paid: amountView(p.asset, p.amount), quality: p.quality, why: p.why })),
+    fee: list(s.plan?.fee),
+    refund: list(s.plan?.refund),
+    ...(s.txId ? { txId: s.txId, link: hashscan(network, "transaction", s.txId) } : {}),
+    ...(s.settledAt ? { settledAt: new Date(s.settledAt).toISOString() } : {}),
+    ...(s.error ? { error: s.error } : {}),
+  };
+}
+
 /** Plain JSON for the API: bigint becomes strings, internals stay out. */
-export function jobView(job: Job, ctx: { network: Network; name: (id: string) => string }): JobView {
+export function jobView(job: Job, ctx: { network: Network; name: (id: string) => string; settlement?: Settlement }): JobView {
   const run = job.run;
   const trades: TradeView[] =
     run?.trades.map((t) => ({ at: t.at, sold: amountView(t.sell, t.sold), bought: amountView(t.buy, t.bought), txId: t.txId, link: hashscan(ctx.network, "transaction", t.txId) })) ?? [];
@@ -120,6 +142,7 @@ export function jobView(job: Job, ctx: { network: Network; name: (id: string) =>
           },
         }
       : {}),
+    ...(ctx.settlement ? { settlement: settlementView(ctx.settlement, ctx.network) } : {}),
     audit: job.audit,
     ...(job.error ? { error: job.error } : {}),
   };

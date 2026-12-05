@@ -17,6 +17,8 @@ export interface SellerSpec {
   measurable: boolean;
   /** A typical answer, published in the manifest so buyers can simulate this seller. */
   example?: unknown;
+  /** Take payment into this escrow account; `payTo` is then the beneficiary paid at settlement. */
+  escrow?: string;
   /** Produce the answer. Throwing (or any error) means the buyer is not charged. */
   answer(question: string, input: unknown): Promise<unknown>;
 }
@@ -33,6 +35,17 @@ export function manifestOf(spec: SellerSpec): SellerManifest {
     output: spec.output,
     measurable: spec.measurable,
     ...(spec.example === undefined ? {} : { example: spec.example }),
+    ...(spec.escrow
+      ? {
+          price: { asset: spec.price.asset, amount: spec.price.amount.toString(), tokenId, payTo: spec.escrow },
+          settlement: {
+            mode: "escrow" as const,
+            escrow: spec.escrow,
+            beneficiary: spec.payTo,
+            terms: "The fee is held in escrow and paid by quality when the job settles: measurable answers by their score against the market, others by the jury's work check. All sellers of a job are paid in one transfer.",
+          },
+        }
+      : {}),
   };
 }
 
@@ -50,7 +63,7 @@ export function sellerApp(spec: SellerSpec, facilitator: FacilitatorClient): Exp
       accepts: {
         scheme: "exact",
         network: spec.network,
-        payTo: spec.payTo,
+        payTo: manifest.price.payTo,
         price: { amount: manifest.price.amount, asset: manifest.price.tokenId },
         maxTimeoutSeconds: 180,
       },

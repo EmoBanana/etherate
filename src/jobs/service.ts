@@ -19,6 +19,7 @@ import { Jury, type Seat, type Verdict } from "../jury/jury.js";
 import type { SellerDirectory } from "../market/directory.js";
 import type { Purchase } from "../market/tools.js";
 import type { TrackRecord } from "../market/track.js";
+import { planSettlement, type Deposit, type Settlement, type SettlementPlan, type SettlementStore } from "../market/escrow.js";
 
 export class JobError extends Error {
   constructor(
@@ -48,6 +49,16 @@ export interface CheckFees {
   pay(amount: bigint, memo: string): Promise<{ txId: string; link: string }>;
 }
 
+/** Sellers that take fees into this escrow are paid by quality, in one transfer, once their answers can be judged. */
+export interface EscrowDeps {
+  account: string;
+  agent: string;
+  treasury?: string;
+  feeBps: number;
+  store: SettlementStore;
+  execute(s: Settlement, plan: SettlementPlan): Promise<{ txId: string; link: string }>;
+}
+
 export interface JobDeps {
   network: Network;
   executor: Executor;
@@ -65,6 +76,7 @@ export interface JobDeps {
   feed: PriceFeed;
   track?: TrackRecord;
   fees?: CheckFees;
+  escrow?: EscrowDeps;
   maxAttempts?: number;
   signingTtlMs?: number;
   paths?: MarketPath[];
@@ -434,6 +446,69 @@ export class JobService {
     }
   }
 
+  /** Fees paid into our escrow wait there until every answer can be judged. */
+  private openSettlement(job: Job, record: RunRecord, judged: Map<PurchaseRecord, { record?: string; due?: number; verdict?: Deposit["verdict"] }>) {
+    const esc = this.deps.escrow;
+    if (!esc) return;
+    const deposits: Deposit[] = [];
+    let settleAfter = Date.now();
+    for (const p of record.purchases) {
+      const s = this.manifest(p.seller)?.settlement;
+      if (!s || s.mode !== "escrow" || s.escrow !== esc.account || p.quote.payTo !== esc.account) continue;
+      const j = judged.get(p) ?? {};
+      if (j.due) settleAfter = Math.max(settleAfter, j.due);
+      deposits.push({
+        seller: p.seller,
+        beneficiary: s.beneficiary,
+        asset: p.quote.asset,
+        amount: p.quote.amount,
+        txId: p.settlement?.transaction || undefined,
+        measurable: p.measurable,
+        ...(j.record ? { record: j.record } : {}),
+        ...(j.verdict ? { verdict: j.verdict } : {}),
+      });
+    }
+    if (deposits.length === 0) return;
+    esc.store.add({ job: job.id, status: "waiting", createdAt: Date.now(), settleAfter, escrow: esc.account, agent: esc.agent, treasury: esc.treasury, feeBps: esc.feeBps, deposits });
+    this.log(job, "settlement.waiting", { escrow: esc.account, settleAfter: new Date(settleAfter).toISOString(), deposits });
+    this.touch(job);
+  }
+
+  /**
+   * Pay every job whose answers can now all be judged: one atomic transfer
+   * per job, sellers by quality, Etherate's cut, the rest refunded.
+   */
+  async settleDue(nowMs = Date.now()): Promise<Settlement[]> {
+    const esc = this.deps.escrow;
+    if (!esc) return [];
+    const done: Settlement[] = [];
+    for (const s of esc.store.waiting(nowMs)) {
+      const plan = planSettlement(s, this.deps.track, nowMs);
+      if (!plan) continue;
+      const job = this.jobs.get(s.job);
+      const log = job?.log ?? this.deps.audit(s.job);
+      try {
+        const { txId } = await esc.execute(s, plan);
+        done.push(esc.store.update(s.job, { status: "settled", plan, txId, settledAt: Date.now(), error: undefined })!);
+        await log.append("settlement.done", { txId, payouts: plan.payouts, fee: plan.fee, refund: plan.refund }).catch(() => undefined);
+      } catch (err) {
+        const tries = (s.error?.match(/^try (\d+):/)?.[1] ? Number(s.error.match(/^try (\d+):/)![1]) : 0) + 1;
+        esc.store.update(s.job, tries >= 3 ? { status: "failed", plan, error: msg(err) } : { settleAfter: Date.now() + 5 * 60_000, error: `try ${tries}: ${msg(err)}` });
+        await log.append("settlement.error", { error: msg(err) }).catch(() => undefined);
+      }
+      if (job) this.touch(job);
+    }
+    return done;
+  }
+
+  settlement(jobId: string): Settlement | undefined {
+    return this.deps.escrow?.store.get(jobId);
+  }
+
+  settlements(): readonly Settlement[] {
+    return this.deps.escrow?.store.all() ?? [];
+  }
+
   private manifest(seller: string) {
     try {
       return this.deps.directory.get(seller).manifest;
@@ -442,12 +517,14 @@ export class JobService {
     }
   }
 
-  /** Measurable answers go on the seller's track record; the rest to the jury when asked. Then the benchmark. */
+  /** Measurable answers go on the seller's track record; the rest to the jury when asked. Then escrow and the benchmark. */
   private async afterRun(job: Job, record: RunRecord) {
+    const judged = new Map<PurchaseRecord, { record?: string; due?: number; verdict?: Deposit["verdict"] }>();
     for (const p of record.purchases) {
       if (p.measurable && this.deps.track) {
         const r = this.deps.track.add(p.seller, p.answer, Date.parse(p.at), job.id);
         if (r) {
+          judged.set(p, { record: r.id, due: r.at + r.horizonMinutes * 60_000 + 60_000 });
           this.log(job, "track.added", { seller: p.seller, record: r.id, kind: r.kind, horizonMinutes: r.horizonMinutes });
           continue;
         }
@@ -464,12 +541,14 @@ export class JobService {
           answer: p.answer,
         });
         job.jury.work.push(v);
+        judged.set(p, { verdict: v.outcome });
         this.touch(job);
         if (v.outcome !== "insufficient") await this.payFee(job, "work");
       } catch (err) {
         job.audit.messages.push({ type: "jury.error", at: now(), error: msg(err) });
       }
     }
+    this.openSettlement(job, record, judged);
     if (record.trades.length) {
       try {
         const candles = await this.deps.feed.candles(300);

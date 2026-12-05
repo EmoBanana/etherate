@@ -17,4 +17,10 @@ export interface SellerManifest {
   measurable: boolean;
   /** A typical answer, used to simulate this seller in dry runs. */
   example?: unknown;
+  /**
+   * How the seller is paid. Absent: directly, when it answers. "escrow": the
+   * fee goes to an escrow account and is paid out by quality when the job
+   * settles, all sellers in one atomic transfer.
+   */
+  settlement?: { mode: "escrow"; escrow: string; beneficiary: string; terms: string };
 }

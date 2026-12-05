@@ -16,7 +16,9 @@ import { SAUCERSWAP } from "./hedera/saucerswap.js";
 import { hederaTools } from "./hedera/tools.js";
 import { pay } from "./hedera/wallet.js";
 import { x402Signer } from "./hedera/x402.js";
-import { JobService, type CheckFees, type ToolHooks } from "./jobs/service.js";
+import { JobService, type CheckFees, type EscrowDeps, type ToolHooks } from "./jobs/service.js";
+import { executeSettlement, SettlementStore } from "./market/escrow.js";
+import { parsePrivateKey } from "./hedera/client.js";
 import { independenceWarnings, seatsFrom, type Seat } from "./jury/jury.js";
 import { Buyer } from "./market/buyer.js";
 import { SellerDirectory } from "./market/directory.js";
@@ -79,6 +81,8 @@ export async function createRuntime(config: Config = loadConfig()): Promise<Runt
   const routerId = SAUCERSWAP[network].router;
   const name = (id: string) => {
     if (id === routerId) return "SaucerSwap";
+    if (config.escrow && id === config.escrow.accountId) return "escrow (sellers paid by quality)";
+    if (config.treasuryAccount && id === config.treasuryAccount) return "Etherate treasury";
     if (config.juryAccount && id === config.juryAccount) return JURY_SELLER;
     return directory.nameOf(id) ?? id;
   };
@@ -108,6 +112,22 @@ export async function createRuntime(config: Config = loadConfig()): Promise<Runt
     };
   }
 
+  let escrow: EscrowDeps | undefined;
+  if (config.escrow && hedera && config.operator) {
+    const key = parsePrivateKey(config.escrow.privateKey);
+    escrow = {
+      account: config.escrow.accountId,
+      agent: config.operator.accountId,
+      treasury: config.treasuryAccount,
+      feeBps: config.marketFeeBps,
+      store: new SettlementStore(join(STATE_DIR, "settlements.json")),
+      execute: async (s, plan) => {
+        const txId = await executeSettlement(hedera.client, key, network, s, plan);
+        return { txId, link: hashscan(network, "transaction", txId) };
+      },
+    };
+  }
+
   const jobs = new JobService({
     network,
     executor: new SandboxExecutor(),
@@ -123,6 +143,7 @@ export async function createRuntime(config: Config = loadConfig()): Promise<Runt
     feed,
     track,
     fees,
+    escrow,
   });
 
   return {

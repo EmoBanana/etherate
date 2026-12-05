@@ -103,6 +103,11 @@ if (done.run) {
   if (b) console.log(`Against plain DCA over the same window: agent sold at $${b.agentPrice}, DCA $${b.dcaPrice} (${b.edgeBps >= 0 ? "+" : ""}${b.edgeBps} bps)`);
 }
 for (const v of done.jury.work) console.log(`Work check: ${v.summary}`);
+const settlement = rt.jobs.settlement(job.id);
+if (settlement?.status === "waiting") {
+  console.log(`Seller fees are in escrow until ${new Date(settlement.settleAfter).toLocaleTimeString()}, when every answer can be judged.`);
+  console.log("Sellers are then paid by quality in one transfer. Keep `npm start` running, or run `npm run settle` after that time.");
+}
 for (const f of done.fees) console.log(`Jury fee (${f.kind} check): ${f.error ? `not paid: ${f.error}` : f.link}`);
 console.log("\nWriting the audit trail…");
 await rt.jobs.flush(job.id);

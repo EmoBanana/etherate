@@ -26,6 +26,7 @@ export async function startSellers(rt: Runtime, log: (line: string) => void = co
     mirror: MirrorNode.for(cfg.network),
     names: DEMO_SELLERS,
     simulateFrom: rt.evm,
+    escrow: cfg.escrow?.accountId,
   });
   const ports = [cfg.sellerPorts.forecast, cfg.sellerPorts.volatility, cfg.sellerPorts.liquidity];
   const servers: Server[] = [];
@@ -49,6 +50,10 @@ export async function startApi(rt: Runtime, log: (line: string) => void = consol
   const timer = setInterval(() => {
     scoreTrackRecords(rt)
       .then((n) => n && log(`  scored ${n} seller answer(s) against the market`))
+      .then(() => rt.jobs.settleDue())
+      .then((done) => {
+        for (const s of done) log(`  settled job ${s.job}: ${s.txId}`);
+      })
       .catch(() => undefined);
   }, 60_000);
   return { server, stop: () => clearInterval(timer) };

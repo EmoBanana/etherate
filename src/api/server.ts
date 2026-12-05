@@ -4,14 +4,14 @@ import { hashscan } from "../hedera/ids.js";
 import { JobError, type Job } from "../jobs/service.js";
 import { amountView, jobView, sellerViews } from "../jobs/view.js";
 import type { Runtime } from "../runtime.js";
-import type { ConfigView } from "./types.js";
+import type { ConfigView, StatsView } from "./types.js";
 
 const flag = (x: unknown, fallback: boolean) => (typeof x === "boolean" ? x : x === "true" ? true : x === "false" ? false : fallback);
 
 /** The HTTP API the frontend builds against. See docs/API.md. */
 export function apiApp(rt: Runtime, opts: { corsOrigin?: string } = {}): Express {
   const app = express();
-  const view = (job: Job) => jobView(job, { network: rt.network, name: rt.name });
+  const view = (job: Job) => jobView(job, { network: rt.network, name: rt.name, settlement: rt.jobs.settlement(job.id) });
 
   app.use((req, res, next) => {
     res.setHeader("access-control-allow-origin", opts.corsOrigin ?? "*");
@@ -47,6 +47,10 @@ export function apiApp(rt: Runtime, opts: { corsOrigin?: string } = {}): Express
       },
     };
     res.json(body);
+  });
+
+  app.get("/stats", (_req, res) => {
+    res.json(statsView(rt));
   });
 
   app.get("/sellers", async (_req, res) => {
@@ -108,4 +112,32 @@ export function apiApp(rt: Runtime, opts: { corsOrigin?: string } = {}): Express
   });
 
   return app;
+}
+
+function statsView(rt: Runtime): StatsView {
+  const jobs = rt.jobs.list();
+  const sum = (into: Record<string, bigint>, m?: Record<string, bigint>) => {
+    for (const [a, v] of Object.entries(m ?? {})) into[a] = (into[a] ?? 0n) + v;
+  };
+  const view = (m: Record<string, bigint>) =>
+    Object.entries(m)
+      .filter(([, v]) => v > 0n)
+      .map(([a, v]) => amountView(a, v));
+  const paid: Record<string, bigint> = {};
+  const refunded: Record<string, bigint> = {};
+  const marketFees: Record<string, bigint> = {};
+  const juryFees: Record<string, bigint> = {};
+  const settled = rt.jobs.settlements().filter((s) => s.status === "settled");
+  for (const s of settled) {
+    for (const p of s.plan?.payouts ?? []) sum(paid, { [p.asset]: p.amount });
+    sum(refunded, s.plan?.refund);
+    sum(marketFees, s.plan?.fee);
+  }
+  for (const j of jobs) for (const f of j.fees) if (f.txId) sum(juryFees, { [f.asset]: f.amount });
+  return {
+    jobs: jobs.length,
+    completed: jobs.filter((j) => j.status === "completed").length,
+    sellers: { paid: view(paid), refunded: view(refunded), settlements: settled.length },
+    revenue: { marketFees: view(marketFees), juryFees: view(juryFees) },
+  };
 }

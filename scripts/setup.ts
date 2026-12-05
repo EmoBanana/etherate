@@ -3,7 +3,9 @@
  *   npm run setup
  * - associates testnet USDC with your agent account
  * - creates the audit topic (only your key can write to it)
- * - creates seller and jury accounts that receive fees, with USDC associated
+ * - creates accounts with USDC associated: three sellers and the jury (they
+ *   receive fees), the escrow (holds seller fees until a job settles) and the
+ *   treasury (Etherate's cut)
  * Ids go to .etherate/state.json; the new accounts' keys to .etherate/keys.json.
  * Both are git-ignored. Safe to run again: it only does what is missing.
  */
@@ -64,9 +66,9 @@ if (cfg.topicId) {
   console.log(`- created audit topic ${state.topicId}: ${hashscan(network, "topic", state.topicId)}`);
 }
 
-const roles = ["forecast", "volatility", "liquidity", "jury"] as const;
+const roles = ["forecast", "volatility", "liquidity", "jury", "escrow", "treasury"] as const;
 for (const role of roles) {
-  const existing = role === "jury" ? state.jury : state.sellers?.[role];
+  const existing = role === "jury" || role === "escrow" || role === "treasury" ? state[role] : state.sellers?.[role];
   if (existing) {
     console.log(`- ${role} account ${existing}`);
     continue;
@@ -84,7 +86,7 @@ for (const role of roles) {
   keys[role] = { accountId: id, privateKey: k.toStringRaw() };
   saveKeys();
   await associate(client, id, [usdc], k);
-  if (role === "jury") state.jury = id;
+  if (role === "jury" || role === "escrow" || role === "treasury") state[role] = id;
   else state.sellers = { ...(state.sellers ?? { forecast: "", volatility: "", liquidity: "" }), [role]: id };
   writeState(state);
   console.log(`- created ${role} account ${id} with USDC associated: ${hashscan(network, "account", id)}`);
