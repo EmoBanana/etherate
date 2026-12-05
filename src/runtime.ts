@@ -23,6 +23,7 @@ import { independenceWarnings, seatsFrom, type Seat } from "./jury/jury.js";
 import { Buyer } from "./market/buyer.js";
 import { SellerDirectory } from "./market/directory.js";
 import { marketTools } from "./market/tools.js";
+import { bazaarTools } from "./market/bazaar.js";
 import { viemEnsReader } from "./market/ens.js";
 import { TrackRecord } from "./market/track.js";
 
@@ -112,19 +113,21 @@ export async function createRuntime(config: Config = loadConfig(), opts: { paper
     : undefined;
 
   const names = sellerNames(config.ensDirectory);
+  const bazaarNames = new Map<string, string>();
   const routerId = SAUCERSWAP[network].router;
   const name = (id: string) => {
     if (id === routerId) return "SaucerSwap";
     if (config.escrow && id === config.escrow.accountId) return "escrow (sellers paid by quality)";
     if (config.treasuryAccount && id === config.treasuryAccount) return "Etherate treasury";
     if (config.juryAccount && id === config.juryAccount) return names.jury;
-    return directory.nameOf(id) ?? id;
+    return directory.nameOf(id) ?? bazaarNames.get(id) ?? id;
   };
 
   const tools = (hooks: ToolHooks = {}) =>
     new Toolset().add(
       ...hederaTools({ network, mirror, feed, account: config.operator?.accountId, evm, client: hedera?.client, swapGas: config.swapGas, onTrade: hooks.onTrade }),
       ...marketTools({ directory, buyer, onPurchase: hooks.onPurchase, track }),
+      ...bazaarTools({ listing: () => hooks.snapshot?.bazaar ?? [], buyer, onPurchase: hooks.onPurchase }),
     );
 
   const root: AuditLog = config.topicId && hedera ? new HcsLog(hedera.client, config.topicId, network) : new MemoryLog();
@@ -169,7 +172,22 @@ export async function createRuntime(config: Config = loadConfig(), opts: { paper
     planner,
     seats,
     directory,
-    snapshot: () => takeSnapshot({ network, mirror, feed, account: config.operator?.accountId, evm, directory, buyer, demoSellers: names }),
+    snapshot: async () => {
+      const snap = await takeSnapshot({
+        network,
+        mirror,
+        feed,
+        account: config.operator?.accountId,
+        evm,
+        directory,
+        buyer,
+        demoSellers: names,
+        facilitatorUrl: process.env.BAZAAR === "off" ? undefined : config.facilitatorUrl,
+        ownResources: [...directory.list().map((e) => e.url), ...(config.publicUrl ? [config.publicUrl] : [])],
+      });
+      for (const b of snap.bazaar ?? []) bazaarNames.set(b.payTo, b.name);
+      return snap;
+    },
     describe: (snap) => describeWorld(snap, { network, account: config.operator?.accountId, directory, track, paths: MARKET_PATHS }),
     audit,
     name,

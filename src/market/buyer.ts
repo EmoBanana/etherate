@@ -18,6 +18,18 @@ export interface SellerQuote {
 
 export class PaymentRefused extends Error {}
 
+export interface HttpRequest {
+  url: string;
+  method: "GET" | "POST";
+  body?: unknown;
+}
+
+function init(req: HttpRequest): RequestInit {
+  return req.method === "GET"
+    ? { method: "GET", headers: { accept: "application/json" } }
+    : { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(req.body ?? {}) };
+}
+
 /**
  * The buying side of x402 on Hedera. `quote` asks without paying; `ask` pays
  * exactly that quote and nothing else, so a seller that changes its price or
@@ -41,11 +53,13 @@ export class Buyer {
   }
 
   async quote(url: string): Promise<SellerQuote> {
-    const res = await this.fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ question: "" }),
-    });
+    return this.quoteRequest({ url, method: "POST", body: { question: "" } });
+  }
+
+  /** The 402 quote for any HTTP request, made without paying. */
+  async quoteRequest(req: HttpRequest): Promise<SellerQuote> {
+    const url = req.url;
+    const res = await this.fetch(url, init(req));
     if (res.status !== 402) throw new Error(`${url} did not ask for payment (status ${res.status})`);
     const body = await res.json().catch(() => undefined);
     const paymentRequired = this.http.getPaymentRequiredResponse((n) => res.headers.get(n), body);
@@ -60,6 +74,32 @@ export class Buyer {
       requirements,
       paymentRequired,
     };
+  }
+
+  /** Make the request again, paying exactly the quote. Returns the body as JSON when it is JSON. */
+  async send(quote: SellerQuote, req: HttpRequest): Promise<{ status: number; body: unknown; settlement: SettleResponse | null }> {
+    const payload = await this.http.createPaymentPayload({ ...quote.paymentRequired, accepts: [quote.requirements] });
+    const base = init(req);
+    const res = await this.fetch(req.url, { ...base, headers: { ...(base.headers as Record<string, string>), ...this.http.encodePaymentSignatureHeader(payload) } });
+    if (res.status === 402) {
+      const detail = await res.text().catch(() => "");
+      throw new PaymentRefused(`${req.url} refused the payment${detail ? `: ${detail.slice(0, 300)}` : ""}`);
+    }
+    const text = await res.text().catch(() => "");
+    if (!res.ok) throw new Error(`${req.url} failed (status ${res.status})${text ? `: ${text.slice(0, 300)}` : ""}`);
+    let body: unknown = text;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      /* not JSON: keep the text */
+    }
+    let settlement: SettleResponse | null = null;
+    try {
+      settlement = this.http.getPaymentSettleResponse((n) => res.headers.get(n));
+    } catch {
+      settlement = null;
+    }
+    return { status: res.status, body, settlement };
   }
 
   async ask(quote: SellerQuote, body: { question: string; input?: unknown }): Promise<{ answer: unknown; settlement: SettleResponse | null }> {

@@ -7,9 +7,14 @@ import type { Buyer, SellerQuote } from "../market/buyer.js";
 import type { SellerDirectory } from "../market/directory.js";
 import type { TrackRecord } from "../market/track.js";
 import type { MarketSnapshot, VenueCurve } from "./scenarios.js";
+import { bazaarListing, discoverBazaar } from "../market/bazaar.js";
 
 export interface SnapshotDeps {
   network: Network;
+  /** Where to read the x402 Bazaar from; omit to skip outside sellers. */
+  facilitatorUrl?: string;
+  /** Resource URLs that are our own sellers, kept out of the Bazaar listing. */
+  ownResources?: string[];
   mirror: MirrorNode;
   feed: PriceFeed;
   account?: string;
@@ -59,6 +64,7 @@ export async function takeSnapshot(d: SnapshotDeps): Promise<MarketSnapshot> {
   ]);
   const last = history[history.length - 1];
   if (!last) throw new Error(`no HBAR price history from ${d.feed.source}`);
+  const bazaar = d.facilitatorUrl ? await discoverBazaar({ facilitatorUrl: d.facilitatorUrl, network: d.network, exclude: d.ownResources }).catch(() => []) : [];
 
   const sellerQuotes = new Map<string, SellerQuote>();
   const sellerExamples = new Map<string, unknown>();
@@ -86,6 +92,7 @@ export async function takeSnapshot(d: SnapshotDeps): Promise<MarketSnapshot> {
     sellerQuotes,
     sellerExamples,
     demoSellers: d.demoSellers,
+    bazaar,
   };
 }
 
@@ -144,8 +151,15 @@ export function describeWorld(snap: MarketSnapshot, d: { network: Network; accou
       ? `SaucerSwap right now: ${venue}. Bigger trades get worse prices, so keep each swap small next to the pool. Quotes move with the market; always quote right before swapping.`
       : "SaucerSwap returned no quotes right now.",
     sellers,
-    quoted.length ? `Sellers that quoted just now: ${quoted.join(", ")}.` : "No seller quoted just now; do not plan on buying answers.",
+    quoted.length ? `Sellers that quoted just now: ${quoted.join(", ")}.` : "No directory seller quoted just now; do not plan on api.agents.ask.",
     records.length ? `Track records so far: ${records.join("; ")}.` : "",
+    snap.bazaar?.length
+      ? `Other agents' paid services in the x402 Bazaar, callable with api.bazaar.call({ resource, params }) (each paid only if it answers):\n${bazaarListing(
+          [...snap.bazaar].sort((a, b) => (a.amount < b.amount ? -1 : 1)).slice(0, 8),
+        )
+          .map((b) => `- ${b.name}: ${b.description.replace(new RegExp(`^${b.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*`), "").slice(0, 140)} Price: ${b.price}. ${b.method} ${b.resource}${b.params.length ? `; params: ${b.params.join("; ")}` : ""}${b.example !== undefined ? `; example answer: ${JSON.stringify(b.example).slice(0, 160)}` : ""}`)
+          .join("\n")}`
+      : "",
     `Before the owner signs, the plan is dry-run in these simulated worlds, with simulated time: ${d.paths.map((p) => `${p.name} (${p.summary})`).join("; ")}. Seller answers there are simulated too, and in one world every seller is wrong.`,
     EXAMPLE,
   ]
@@ -165,6 +179,7 @@ export interface SnapshotRecord {
   quotes: Record<string, { asset: string; amount: bigint; payTo: string }>;
   examples: Record<string, unknown>;
   demoSellers?: MarketSnapshot["demoSellers"];
+  bazaar?: MarketSnapshot["bazaar"];
 }
 
 export function recordSnapshot(s: MarketSnapshot): SnapshotRecord {
@@ -178,6 +193,7 @@ export function recordSnapshot(s: MarketSnapshot): SnapshotRecord {
     quotes: Object.fromEntries([...s.sellerQuotes].map(([k, q]) => [k, { asset: q.asset, amount: q.amount, payTo: q.payTo }])),
     examples: Object.fromEntries(s.sellerExamples),
     demoSellers: s.demoSellers,
+    bazaar: s.bazaar,
   };
 }
 
@@ -194,5 +210,6 @@ export function restoreSnapshot(r: SnapshotRecord, network: Network): MarketSnap
     ),
     sellerExamples: new Map(Object.entries(r.examples ?? {})),
     demoSellers: r.demoSellers,
+    bazaar: r.bazaar,
   };
 }

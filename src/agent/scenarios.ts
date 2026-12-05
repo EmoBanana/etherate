@@ -4,6 +4,7 @@ import { forecast, liquidity, volatility } from "../demo/analytics.js";
 import type { Candle } from "../demo/prices.js";
 import type { SellerQuote } from "../market/buyer.js";
 import { askScenario } from "../market/tools.js";
+import { bazaarScenario, type BazaarItem } from "../market/bazaar.js";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -52,6 +53,8 @@ export interface MarketSnapshot {
   sellerExamples: Map<string, unknown>;
   /** Which seller names are the built-in demo sellers. */
   demoSellers?: { forecast?: string; volatility?: string; liquidity?: string };
+  /** Services other agents listed in the x402 Bazaar, as found at plan time. */
+  bazaar?: BazaarItem[];
 }
 
 const USD: Asset[] = ["USDC"];
@@ -186,6 +189,7 @@ export function buildScenarios(snap: MarketSnapshot, paths: MarketPath[] = MARKE
         "dex.quote": simulatedQuote(snap, path),
         "wallet.balance": snap.balances,
         "agents.ask": askScenario(snap.sellerQuotes, answers),
+        ...bazaarScenario(snap.bazaar ?? []),
       },
     };
   });
