@@ -157,7 +157,7 @@ export function describeWorld(snap: MarketSnapshot, d: { network: Network; accou
       ? `Other agents' paid services in the x402 Bazaar, callable with api.bazaar.call({ resource, params }) (each paid only if it answers):\n${bazaarListing(
           [...snap.bazaar].sort((a, b) => (a.amount < b.amount ? -1 : 1)).slice(0, 8),
         )
-          .map((b) => `- ${b.name}: ${b.description.replace(new RegExp(`^${b.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*`), "").slice(0, 140)} Price: ${b.price}. ${b.method} ${b.resource}${b.params.length ? `; params: ${b.params.join("; ")}` : ""}${b.example !== undefined ? `; example answer: ${JSON.stringify(b.example).slice(0, 160)}` : ""}`)
+          .map((b) => `- ${b.name}: ${b.description.replace(new RegExp(`^${b.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*`), "").slice(0, 140)} Price: ${b.price}. ${b.method} ${b.resource}${b.params.length ? `; params: ${b.params.join("; ")}` : ""}${"body" in b && b.body !== undefined ? `; body like ${JSON.stringify(b.body).slice(0, 200)}` : ""}${b.example !== undefined ? `; example answer: ${JSON.stringify(b.example).slice(0, 160)}` : ""}`)
           .join("\n")}`
       : "",
     `Before the owner signs, the plan is dry-run in these simulated worlds, with simulated time: ${d.paths.map((p) => `${p.name} (${p.summary})`).join("; ")}. Seller answers there are simulated too, and in one world every seller is wrong.`,

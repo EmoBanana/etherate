@@ -19,6 +19,8 @@ export interface BazaarItem {
   pathParams: string[];
   /** Query parameters the resource documents, with their descriptions or allowed values. */
   queryParams: Record<string, string>;
+  /** For POST resources: the example request body the listing gives. */
+  bodyExample?: unknown;
   example?: unknown;
 }
 
@@ -70,6 +72,7 @@ export function parseBazaarItem(raw: unknown, network: Network): BazaarItem | nu
     amount,
     pathParams,
     queryParams,
+    ...(input.body !== undefined ? { bodyExample: input.body } : {}),
     ...(obj(info.output).example !== undefined ? { example: obj(info.output).example } : {}),
   };
 }
@@ -80,14 +83,22 @@ export function parseBazaarItem(raw: unknown, network: Network): BazaarItem | nu
  */
 export async function discoverBazaar(args: { facilitatorUrl: string; network: Network; f?: typeof fetch; maxPrice?: Record<string, bigint>; exclude?: string[] }): Promise<BazaarItem[]> {
   const f = args.f ?? fetch;
-  const res = await f(`${args.facilitatorUrl.replace(/\/$/, "")}/discovery/resources?limit=100`, { headers: { accept: "application/json" } });
-  if (!res.ok) throw new Error(`bazaar returned ${res.status}`);
-  const body = obj(await res.json());
-  const items = Array.isArray(body.items) ? body.items : [];
+  const items: unknown[] = [];
+  for (let offset = 0; offset < 500; ) {
+    const res = await f(`${args.facilitatorUrl.replace(/\/$/, "")}/discovery/resources?limit=50&offset=${offset}`, { headers: { accept: "application/json" } });
+    if (!res.ok) throw new Error(`bazaar returned ${res.status}`);
+    const body = obj(await res.json());
+    const page = Array.isArray(body.items) ? body.items : [];
+    items.push(...page);
+    const total = Number(obj(body.pagination).total ?? 0);
+    offset += page.length;
+    if (page.length === 0 || !total || offset >= total) break;
+  }
   const max = args.maxPrice ?? { HBAR: 10n * 10n ** 8n, USDC: 1_000_000n };
   const seen = new Set<string>();
   const out: BazaarItem[] = [];
   for (const raw of items) {
+    if (!callableFromHere(raw)) continue;
     const it = parseBazaarItem(raw, args.network);
     if (!it || seen.has(it.resource)) continue;
     if (max[it.asset] !== undefined && it.amount > max[it.asset]!) continue;
@@ -96,6 +107,13 @@ export async function discoverBazaar(args: { facilitatorUrl: string; network: Ne
     out.push(it);
   }
   return out;
+}
+
+/** Plain JSON over public HTTPS: sealed (octet-stream) and local listings cannot be called from here. */
+function callableFromHere(raw: unknown): boolean {
+  const item = obj(raw);
+  if (typeof item.resource !== "string" || !/^https:\/\//.test(item.resource) || /\/\/(localhost|127\.0\.0\.1)\b/.test(item.resource)) return false;
+  return typeof item.mimeType !== "string" || /json/.test(item.mimeType);
 }
 
 /** The request a call makes: path params filled in, the rest as query (GET) or body (POST). */
@@ -137,6 +155,7 @@ export function bazaarListing(items: BazaarItem[]) {
     description: i.description,
     price: priceOf(i),
     params: [...i.pathParams.map((p) => `${p} (in the path, required)`), ...Object.entries(i.queryParams).map(([k, d]) => (d ? `${k}: ${d}` : k))],
+    ...(i.bodyExample !== undefined ? { body: i.bodyExample } : {}),
     example: i.example,
   }));
 }
@@ -156,7 +175,7 @@ export function bazaarTools(opts: { listing: () => BazaarItem[]; buyer?: Buyer; 
     kind: "read",
     description: "Paid services other agents listed in the x402 Bazaar on this network, with price, parameters and an example answer.",
     input: "{}",
-    output: "{ resource: string; method: string; name: string; description: string; price: string; params: string[]; example?: any }[]",
+    output: "{ resource: string; method: string; name: string; description: string; price: string; params: string[]; body?: any; example?: any }[]",
     dry: (_a, ctx) => fromScenario<ReturnType<typeof bazaarListing>>(ctx.scenario, "bazaar.list", {}, ctx.clock),
     live: async () => bazaarListing(opts.listing()),
   };

@@ -105,3 +105,20 @@ describe("buying from another team's agent under one signature", () => {
     expect(facilitator.settled[0]).toMatchObject({ payTo: "0.0.11716440", amount: "1000000", asset: "0.0.0" });
   });
 });
+
+describe("what the Bazaar listing keeps out", () => {
+  it("skips sealed, local and plain-HTTP listings, and pages through the rest", async () => {
+    const sealed = { ...vouch, resource: "https://x.phala.network/sealed/v1", mimeType: "application/octet-stream" };
+    const local = { ...vouch, resource: "http://localhost:3091/v1/chat/completions" };
+    const plain = { ...vouch, resource: "http://insecure.example/price" };
+    const pages = [[vouch, sealed], [local, plain, { ...vouch, resource: "https://usevouch.fly.dev/v1/other" }]];
+    let call = 0;
+    const f = (async () => {
+      const items = pages[call++] ?? [];
+      return new Response(JSON.stringify({ items, pagination: { limit: 2, offset: 0, total: 5 } }));
+    }) as unknown as typeof fetch;
+    const items = await discoverBazaar({ facilitatorUrl: "https://facilitator.test", network: "hedera:testnet", f });
+    expect(items.map((i) => i.resource)).toEqual(["https://usevouch.fly.dev/v1/price", "https://usevouch.fly.dev/v1/other"]);
+    expect(call).toBe(2);
+  });
+});
