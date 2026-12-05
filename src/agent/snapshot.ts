@@ -121,3 +121,47 @@ export function describeWorld(snap: MarketSnapshot, d: { network: Network; accou
     .filter(Boolean)
     .join("\n");
 }
+
+/** The snapshot as it goes on the audit trail: enough to rebuild the dry-run worlds exactly. */
+export interface SnapshotRecord {
+  at: number;
+  price: number;
+  priceSource: string;
+  /** [t, o, h, l, c, v] per minute. */
+  history: [number, number, number, number, number, number][];
+  balances: Record<string, bigint>;
+  venue: MarketSnapshot["venue"];
+  quotes: Record<string, { asset: string; amount: bigint; payTo: string }>;
+  examples: Record<string, unknown>;
+  demoSellers?: MarketSnapshot["demoSellers"];
+}
+
+export function recordSnapshot(s: MarketSnapshot): SnapshotRecord {
+  return {
+    at: s.at,
+    price: s.price,
+    priceSource: s.priceSource,
+    history: s.history.map((c) => [c.t, c.o, c.h, c.l, c.c, c.v]),
+    balances: s.balances,
+    venue: s.venue,
+    quotes: Object.fromEntries([...s.sellerQuotes].map(([k, q]) => [k, { asset: q.asset, amount: q.amount, payTo: q.payTo }])),
+    examples: Object.fromEntries(s.sellerExamples),
+    demoSellers: s.demoSellers,
+  };
+}
+
+export function restoreSnapshot(r: SnapshotRecord, network: Network): MarketSnapshot {
+  return {
+    at: r.at,
+    price: r.price,
+    priceSource: r.priceSource,
+    history: r.history.map(([t, o, h, l, c, v]) => ({ t, o, h, l, c, v })),
+    balances: r.balances,
+    venue: r.venue,
+    sellerQuotes: new Map(
+      Object.entries(r.quotes).map(([k, q]) => [k, { url: "", network, asset: q.asset, amount: q.amount, payTo: q.payTo, requirements: {} as never, paymentRequired: {} as never }]),
+    ),
+    sellerExamples: new Map(Object.entries(r.examples ?? {})),
+    demoSellers: r.demoSellers,
+  };
+}

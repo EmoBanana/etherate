@@ -11,6 +11,7 @@
     "pools": "tsx scripts/pools.ts",
     "job": "tsx scripts/job.ts",
     "settle": "tsx scripts/settle.ts",
+    "verify": "tsx scripts/verify.ts",
     "sellers": "tsx scripts/sellers.ts",
     "api": "tsx scripts/api.ts",
     "typecheck": "tsc --noEmit",

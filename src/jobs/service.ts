@@ -4,6 +4,7 @@ import type { ChatModel } from "../agent/models.js";
 import { draftPlan, type Attempt } from "../agent/planner.js";
 import { benchmarkTrades, type Benchmark } from "../agent/benchmark.js";
 import { buildScenarios, MARKET_PATHS, type MarketPath, type MarketSnapshot } from "../agent/scenarios.js";
+import { recordSnapshot } from "../agent/snapshot.js";
 import type { JobStatus } from "../api/types.js";
 import type { AuditEntry, AuditLog } from "../audit/log.js";
 import type { Network } from "../core/assets.js";
@@ -334,6 +335,8 @@ export class JobService {
       this.log(job, "job.created", { goal: job.goal, options: job.options, network: this.deps.network });
       const snap = await this.deps.snapshot();
       if (job.abort.signal.aborted) return;
+      // Everything the dry runs start from, so anyone can rebuild them from the trail.
+      this.log(job, "snapshot", { ...recordSnapshot(snap), paths: (this.deps.paths ?? MARKET_PATHS).map((p) => p.name) });
       const paths = this.deps.paths ?? MARKET_PATHS;
       const draft = await draftPlan({
         model: this.deps.planner!,
@@ -356,7 +359,7 @@ export class JobService {
       job.card = draft.preflight.card;
       job.runs = draft.preflight.runs;
       job.cardLines = cardLines(job.card, this.deps.name);
-      this.log(job, "plan.ready", { planHash: job.card.planHash, code: job.code, card: job.cardLines, scenarios: job.card.scenarios });
+      this.log(job, "plan.ready", { planHash: job.card.planHash, code: job.code, card: job.cardLines, bounds: job.card });
       if (job.options.planCheck) await this.planCheck(job);
       if (job.abort.signal.aborted) return;
       const expiresAt = new Date(Date.now() + (this.deps.signingTtlMs ?? 15 * 60_000)).toISOString();

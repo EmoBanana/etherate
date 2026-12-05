@@ -60,7 +60,8 @@ export function testToolset(fakes: Fakes = {}): Toolset {
     live: async (a, ctx) => {
       ctx.admit({ tool: "dex.swap", out: [{ asset: a.sell, amount: a.sellAmount, to: "saucerswap" }], in: [{ asset: a.buy, amount: a.minBuyAmount }], label: "swap" });
       fakes.swapped?.(a);
-      return { txId: "0.0.1@1.1" };
+      ctx.note({ label: "swap", txId: "0.0.11730923@1796479000.000000001" });
+      return { txId: "0.0.11730923@1796479000.000000001" };
     },
   };
   const pay: Tool<{ to: string; asset: string; amount: bigint }, { txId: string }> = {

@@ -24,7 +24,7 @@ Jury: 3 of 3 say this matches your goal
 5. **Sign once.** The owner signs the card with MetaMask (EIP-191), or approves in the terminal.
 6. **Run.** The signed program runs live. Every write declares its effect first; the guard admits it only if the running totals stay inside the card. A different program, a raised seller price or a changed payee is refused.
 7. **Settle by quality.** Sellers' fees go into escrow when they answer. Once every answer can be judged (a forecast's horizon has passed), one atomic Hedera transfer pays each seller by quality: measurable answers by their score against the market, others by the jury's work check. Etherate keeps 10% of what sellers earn; what they did not earn goes back to the agent.
-8. **Receipts.** Plans, cards, sealed votes, signatures, every step and every payment go to an HCS topic. Measurable seller answers (forecasts, volatility) are scored against what the market then did, building each seller's track record; plans can read it with `api.agents.track`. Trades are benchmarked against plain DCA over the same window.
+8. **Receipts.** The starting snapshot, plans, cards, sealed votes, signatures, every step and every payment go to an HCS topic. `npm run verify -- <job> --replay` checks a job from the public record alone: the plan hash, every sealed vote against its commit and the tally, the owner's signature, every transaction's result on Hedera, and a rebuild of the dry runs from the logged snapshot that must reproduce the signed bounds. Measurable seller answers (forecasts, volatility) are scored against what the market then did, building each seller's track record; plans can read it with `api.agents.track`. Trades are benchmarked against plain DCA over the same window.
 
 ## The tools a plan can call
 
