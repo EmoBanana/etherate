@@ -78,7 +78,7 @@ Needs Node 20+, and Ollama for local models.
 git clone https://github.com/EmoBanana/etherate && cd etherate
 npm install
 cp .env.example .env          # fill in the account, key, owner and models
-ollama pull gemma4            # the planner
+ollama pull gemma4            # the planner; set Ollama's context length to 16k or more (app settings, or OLLAMA_CONTEXT_LENGTH=16384)
 npm run setup                 # USDC association, audit topic, seller and jury accounts
 npm run doctor                # checks models, facilitator, pools, prices and balances
 npm start                     # sellers, jury and the API on http://localhost:8787

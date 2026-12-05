@@ -96,6 +96,9 @@ const ping = async (label: string, m: NonNullable<typeof cfg.planner>, json: boo
 await step("planner", async () => {
   if (!cfg.planner) return bad("no planner", "set PLANNER_BASE_URL and PLANNER_MODEL (Ollama: http://localhost:11434/v1 and gemma4)");
   await ping("planner", cfg.planner, false);
+  if (/:11434/.test(cfg.planner.baseUrl)) {
+    console.log("    Ollama: the planner's prompt is 3,000 to 7,000 tokens. Give it room: set the context length to 16k or more in the Ollama app's settings, or run OLLAMA_CONTEXT_LENGTH=16384 ollama serve.");
+  }
 });
 if (cfg.plannerFallback) await step("planner fallback", () => ping("planner fallback", cfg.plannerFallback!, false));
 

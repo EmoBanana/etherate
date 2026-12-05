@@ -89,6 +89,11 @@ const DEFAULT_SELLERS = [
   { name: "liquidity.etherate.eth", url: "http://localhost:4103" },
 ];
 
+/** Local planners load and write slowly: give them longer unless a timeout was set. */
+function withTimeout(m: ModelConfig | null, ms: number): ModelConfig | undefined {
+  return m ? { ...m, timeoutMs: m.timeoutMs ?? ms } : undefined;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   loadEnvFile();
   const state = readState();
@@ -113,7 +118,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     escrow: state.escrow && readKeys().escrow?.accountId === state.escrow ? readKeys().escrow : undefined,
     treasuryAccount: state.treasury,
     marketFeeBps: Number(env.MARKET_FEE_BPS || 1000),
-    planner: modelFromEnv("PLANNER_", env) ?? undefined,
+    planner: withTimeout(modelFromEnv("PLANNER_", env), 300_000),
     plannerFallback: modelFromEnv("PLANNER_FALLBACK_", env) ?? undefined,
     jurors,
     checkPrices: { plan: env.PLAN_CHECK_PRICE || "0.05", work: env.WORK_CHECK_PRICE || "0.02" },
