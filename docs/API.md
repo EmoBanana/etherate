@@ -2,7 +2,7 @@
 
 `npm start` serves it on `http://localhost:8787` (set `PORT` to change). `npm run paper` serves the same API with nothing moving and no keys needed: any wallet may sign, and steps carry `detail: "paper: nothing moved"`. JSON in, JSON out. Amounts are strings of smallest units, because bigint does not survive JSON; every amount also has `display`, ready to show. Types are in [`src/api/types.ts`](../src/api/types.ts). Real responses are in [`docs/samples/`](samples).
 
-CORS is open (`*`) unless `CORS_ORIGIN` is set. There is no auth: run it on your own machine.
+CORS is open (`*`) unless `CORS_ORIGIN` is set. With `API_TOKEN` set, `POST /jobs` and `POST /jobs/:id/cancel` need `authorization: Bearer <API_TOKEN>` (a plan check costs a fee before anyone signs); reads stay open, and signing is protected by the owner's signature itself. Set it whenever the API is reachable from outside (`PUBLIC_URL`).
 
 ## Flow
 

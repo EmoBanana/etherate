@@ -9,14 +9,20 @@ import type { ConfigView, StatsView } from "./types.js";
 const flag = (x: unknown, fallback: boolean) => (typeof x === "boolean" ? x : x === "true" ? true : x === "false" ? false : fallback);
 
 /** The HTTP API the frontend builds against. See docs/API.md. */
-export function apiApp(rt: Runtime, opts: { corsOrigin?: string; mounts?: { path: string; app: Express }[] } = {}): Express {
+export function apiApp(rt: Runtime, opts: { corsOrigin?: string; mounts?: { path: string; app: Express }[]; token?: string } = {}): Express {
   const app = express();
   const view = (job: Job) => jobView(job, { network: rt.network, name: rt.name, settlement: rt.jobs.settlement(job.id) });
+  // With a token set, starting and cancelling jobs needs it (a plan check costs a fee before anyone signs).
+  // Signing is protected by the owner's signature itself; reads stay open.
+  const guarded = (req: Request, res: Response, next: NextFunction) => {
+    if (!opts.token || req.headers.authorization === `Bearer ${opts.token}`) return next();
+    res.status(401).json({ error: "this API needs its token: send authorization: Bearer <API_TOKEN>" });
+  };
 
   app.use((req, res, next) => {
     res.setHeader("access-control-allow-origin", opts.corsOrigin ?? "*");
     res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
-    res.setHeader("access-control-allow-headers", "content-type");
+    res.setHeader("access-control-allow-headers", "content-type, authorization");
     if (req.method === "OPTIONS") {
       res.status(204).end();
       return;
@@ -63,7 +69,7 @@ export function apiApp(rt: Runtime, opts: { corsOrigin?: string; mounts?: { path
     res.json(rt.jobs.list().map(view));
   });
 
-  app.post("/jobs", (req, res) => {
+  app.post("/jobs", guarded, (req, res) => {
     const b = (req.body ?? {}) as Record<string, unknown>;
     const job = rt.jobs.create(b.goal, { planCheck: flag(b.planCheck, true), workCheck: flag(b.workCheck, false) });
     res.status(202).json(view(job));
@@ -95,7 +101,7 @@ export function apiApp(rt: Runtime, opts: { corsOrigin?: string; mounts?: { path
     res.json(view(job));
   });
 
-  app.post("/jobs/:id/cancel", (req, res) => {
+  app.post("/jobs/:id/cancel", guarded, (req, res) => {
     res.json(view(rt.jobs.cancel(String(req.params.id))));
   });
 

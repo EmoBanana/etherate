@@ -73,7 +73,9 @@ export async function startSellers(rt: Runtime, log: (line: string) => void = co
 export async function startApi(rt: Runtime, log: (line: string) => void = console.log, specs: SellerSpec[] = []): Promise<{ server: Server; stop(): void }> {
   const facilitator = new HTTPFacilitatorClient({ url: rt.config.facilitatorUrl });
   const mounts: { path: string; app: Express }[] = specs.map((spec) => ({ path: sellerPath(spec.name), app: sellerApp(spec, facilitator) }));
-  const server = await listen(apiApp(rt, { corsOrigin: process.env.CORS_ORIGIN, mounts }), rt.config.apiPort);
+  const token = process.env.API_TOKEN || undefined;
+  if (rt.config.publicUrl && !token) log("  ! PUBLIC_URL is set but API_TOKEN is not: anyone who can reach it can start jobs");
+  const server = await listen(apiApp(rt, { corsOrigin: process.env.CORS_ORIGIN, mounts, token }), rt.config.apiPort);
   log(`  API on http://localhost:${rt.config.apiPort}${rt.config.publicUrl ? ` (public: ${rt.config.publicUrl})` : ""}`);
   for (const m of mounts) log(`  ${m.path} serves a seller too`);
   const timer = setInterval(() => {
