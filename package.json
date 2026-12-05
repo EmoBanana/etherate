@@ -5,9 +5,15 @@
   "type": "module",
   "description": "Your agent iterates. You sign once.",
   "scripts": {
+    "start": "tsx scripts/start.ts",
+    "setup": "tsx scripts/setup.ts",
+    "doctor": "tsx scripts/doctor.ts",
+    "pools": "tsx scripts/pools.ts",
+    "job": "tsx scripts/job.ts",
+    "sellers": "tsx scripts/sellers.ts",
+    "api": "tsx scripts/api.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "sellers": "tsx scripts/sellers.ts"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
