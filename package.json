@@ -6,7 +6,8 @@
   "description": "Your agent iterates. You sign once.",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sellers": "tsx scripts/sellers.ts"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

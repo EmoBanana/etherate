@@ -44,6 +44,19 @@ export interface DryContext {
 export interface LiveContext {
   /** Writes call this before acting. Throws if the effect is outside the signed card. */
   admit(effect: Effect): void;
+  /** Record what happened, with a transaction id and explorer link when there is one. */
+  note(step: { label: string; txId?: string; link?: string; detail?: string }): void;
+}
+
+/** One line of a live run's timeline. */
+export interface Step {
+  at: string;
+  tool: string;
+  label: string;
+  status: "done" | "refused" | "failed";
+  txId?: string;
+  link?: string;
+  detail?: string;
 }
 
 /**

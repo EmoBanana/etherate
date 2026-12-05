@@ -1,5 +1,6 @@
 import { knownAssets } from "./assets.js";
-import type { DryContext, Effect, LiveContext, Scenario, Tool, ToolCall } from "./types.js";
+import { OutsideSignedCard } from "./guard.js";
+import type { DryContext, Effect, LiveContext, Scenario, Step, Tool, ToolCall } from "./types.js";
 
 const NAME = /^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)+$/;
 
@@ -96,18 +97,38 @@ export class Toolset {
     };
   }
 
-  /** Calls for a live run: every write must be admitted before it acts. */
-  liveCall(admit: (e: Effect) => void): ToolCall {
+  /**
+   * Calls for a live run: every write must be admitted before it acts. Each
+   * write, refusal and failure is reported to `onStep` for the timeline.
+   */
+  liveCall(admit: (e: Effect) => void, onStep?: (s: Step) => void): ToolCall {
     return async (path, args) => {
       const tool = this.resolve(path);
       if (!tool.live) throw new Error(`api.${path} is only available in a dry run`);
+      let label = path;
+      let noted = false;
+      const step = (s: Omit<Step, "at" | "tool">) => onStep?.({ at: new Date().toISOString(), tool: path, ...s });
       const ctx: LiveContext = {
         admit: (e) => {
           if (tool.kind !== "write") throw new Error(`read tool ${path} tried to move money`);
+          label = e.label;
           admit(e);
         },
+        note: (n) => {
+          noted = true;
+          step({ status: "done", ...n });
+        },
       };
-      return tool.live(args as never, ctx);
+      try {
+        const result = await tool.live(args as never, ctx);
+        if (tool.kind === "write" && !noted) step({ status: "done", label });
+        return result;
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err);
+        if (err instanceof OutsideSignedCard) step({ status: "refused", label, detail });
+        else if (tool.kind === "write") step({ status: "failed", label, detail });
+        throw err;
+      }
     };
   }
 }
