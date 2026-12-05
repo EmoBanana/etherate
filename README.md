@@ -8,9 +8,9 @@ Etherate has the agent write the whole job as one program, in Code Mode: every t
 
 ```
 Goal: Move 30 HBAR into USDC over the next 10 minutes. Consult the sellers first.
-At most leaves: 30 HBAR, 0.12 USDC
+At most leaves: 30 HBAR, 0.06 USDC
 At least arrives: 1.17 USDC
-Paid only to: SaucerSwap, forecast.etherate.eth, volatility.etherate.eth, liquidity.etherate.eth
+Paid only to: SaucerSwap, escrow (sellers paid by quality), oracle7.lien.eth
 Runs for at most: 10 min
 Jury: 3 of 3 say this matches your goal
 ```
@@ -83,7 +83,7 @@ git clone https://github.com/EmoBanana/etherate && cd etherate
 npm install
 cp .env.example .env          # fill in the account, key, owner and models
 ollama pull gemma4            # the planner; set Ollama's context length to 16k or more (app settings, or OLLAMA_CONTEXT_LENGTH=16384)
-npm run setup                 # USDC association, audit topic, seller and jury accounts
+npm run setup                 # USDC association, audit topic, seller, jury, escrow and treasury accounts
 npm run doctor                # checks models, facilitator, pools, prices and balances
 npm start                     # sellers, jury and the API on http://localhost:8787
 ```
@@ -118,8 +118,12 @@ The HTTP API is documented in [docs/API.md](docs/API.md), with real responses in
 | `src/core` | sandbox, dry runs, card, guard, signed run |
 | `src/agent` | planner, simulated worlds, live snapshot, DCA benchmark |
 | `src/jury` | sealed commit-reveal jury, as a library and as an x402 seller |
-| `src/market` | x402 seller kit, buyer, directory, track records, market tools |
+| `src/market` | x402 seller kit, buyer, directory, Bazaar, ENS, escrow, track records |
+| `src/mcp` | MCP servers as plan tools |
 | `src/hedera` | SDK client, HCS audit log, SaucerSwap, wallet, Hedera tools |
+| `src/audit` | audit log, and trail verification with replay |
+| `src/blox` | the Bloxchain governed treasury |
 | `src/jobs` | the job service and its API views |
 | `src/api` | the HTTP API |
-| `scripts` | setup, doctor, pools, job, start |
+| `src/paper.ts` | paper mode |
+| `scripts` | start, paper, setup, doctor, pools, job, settle, verify, ens, blox, mcp |
