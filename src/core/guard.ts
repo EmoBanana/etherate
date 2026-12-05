@@ -11,6 +11,8 @@ export class OutsideSignedCard extends Error {}
  */
 export class Guard {
   readonly admitted: Effect[] = [];
+  /** Admitted writes that then went through. Failed ones still count against the caps above. */
+  readonly completed: Effect[] = [];
   readonly refused: { effect: Effect; reason: string }[] = [];
 
   constructor(readonly card: Card) {}
@@ -40,9 +42,13 @@ export class Guard {
     return null;
   }
 
-  /** Did the admitted writes guarantee at least the signed minimums? */
+  complete = (e: Effect): void => {
+    this.completed.push(e);
+  };
+
+  /** Did the writes that went through guarantee at least the signed minimums? */
   arrived(): boolean {
-    const t = totals(this.admitted);
+    const t = totals(this.completed);
     return Object.entries(this.card.minIn).every(([a, v]) => (t.in[a] ?? 0n) >= v);
   }
 }

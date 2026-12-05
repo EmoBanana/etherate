@@ -9,8 +9,14 @@ export interface RunResult {
 }
 
 /** Runs a plan with nothing in scope except `api` (the tools) and a log-only `console`. */
+export interface RunOptions {
+  timeoutMs?: number;
+  /** Stop the plan before its next step. A call already under way still finishes. */
+  signal?: AbortSignal;
+}
+
 export interface Executor {
-  run(code: string, paths: string[], call: ToolCall, opts?: { timeoutMs?: number }): Promise<RunResult>;
+  run(code: string, paths: string[], call: ToolCall, opts?: RunOptions): Promise<RunResult>;
 }
 
 /** The plan itself failed: it threw, timed out, or broke the sandbox's rules. */
@@ -72,6 +78,15 @@ const BOOT = `(function (PATHS_JSON) {
   }
   const deepFreeze = (o) => { const ks = keys(o); for (let i = 0; i < ks.length; i++) { const v = o[ks[i]]; if (v && typeof v === "object") deepFreeze(v); } return freeze(o); };
   deepFreeze(api);
+  // Plans read time through api.time so dry runs can simulate it.
+  const RealDate = Date, construct = Reflect.construct;
+  const noClock = () => { throw new E("read the time with await api.time.now() and wait with await api.time.sleep({ seconds }); dry runs simulate time"); };
+  const SafeDate = function Date(...a) { if (!new.target || a.length === 0) noClock(); return construct(RealDate, a, new.target); };
+  SafeDate.prototype = RealDate.prototype;
+  SafeDate.UTC = RealDate.UTC;
+  SafeDate.parse = RealDate.parse;
+  SafeDate.now = noClock;
+  globalThis.Date = SafeDate;
   const show = (x) => { if (typeof x === "string") return x; try { return enc(x); } catch (e) { return Str(x); } };
   const console = freeze({ log: (...a) => { if (logs.length < 200) logs[logs.length] = a.map(show).join(" ").slice(0, 2000); } });
   const start = (plan) => {
@@ -146,7 +161,7 @@ try {
 export class SandboxExecutor implements Executor {
   constructor(private defaults: { timeoutMs?: number; memoryMb?: number } = {}) {}
 
-  run(code: string, paths: string[], call: ToolCall, opts: { timeoutMs?: number } = {}): Promise<RunResult> {
+  run(code: string, paths: string[], call: ToolCall, opts: RunOptions = {}): Promise<RunResult> {
     const timeoutMs = opts.timeoutMs ?? this.defaults.timeoutMs ?? 10_000;
     const memoryMb = this.defaults.memoryMb ?? 64;
     let js: string;
@@ -173,6 +188,9 @@ export class SandboxExecutor implements Executor {
         fn();
       };
       const timer = setTimeout(() => end(() => reject(new PlanFailed(`the plan ran longer than ${timeoutMs} ms`))), timeoutMs);
+      const stop = () => end(() => reject(new PlanFailed("stopped by the owner")));
+      if (opts.signal?.aborted) stop();
+      opts.signal?.addEventListener("abort", stop, { once: true });
       worker.on("message", (m: { type: string; [k: string]: unknown }) => {
         if (m.type === "call") {
           const id = m.id as number;

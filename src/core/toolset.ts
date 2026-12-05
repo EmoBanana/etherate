@@ -1,6 +1,6 @@
 import { knownAssets } from "./assets.js";
 import { OutsideSignedCard } from "./guard.js";
-import type { DryContext, Effect, LiveContext, Scenario, Step, Tool, ToolCall } from "./types.js";
+import { virtualClock, type Clock, type DryContext, type Effect, type LiveContext, type Moment, type Scenario, type Step, type Tool, type ToolCall } from "./types.js";
 
 const NAME = /^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)+$/;
 
@@ -83,13 +83,17 @@ export class Toolset {
   }
 
   /** Calls for a dry run: writes are recorded, never performed. */
-  dryCall(scenario: Scenario, record: (e: Effect) => void): ToolCall {
+  dryCall(scenario: Scenario, record: (e: Effect) => void, clock: Clock = virtualClock(scenario.start)): ToolCall {
+    const effects: Effect[] = [];
     return async (path, args) => {
       const tool = this.resolve(path);
       const ctx: DryContext = {
         scenario,
+        clock,
+        effects,
         record: (e) => {
           if (tool.kind !== "write") throw new Error(`read tool ${path} tried to move money`);
+          effects.push(e);
           record(e);
         },
       };
@@ -101,11 +105,12 @@ export class Toolset {
    * Calls for a live run: every write must be admitted before it acts. Each
    * write, refusal and failure is reported to `onStep` for the timeline.
    */
-  liveCall(admit: (e: Effect) => void, onStep?: (s: Step) => void): ToolCall {
+  liveCall(admit: (e: Effect) => void, onStep?: (s: Step) => void, complete?: (e: Effect) => void): ToolCall {
     return async (path, args) => {
       const tool = this.resolve(path);
       if (!tool.live) throw new Error(`api.${path} is only available in a dry run`);
       let label = path;
+      const admitted: Effect[] = [];
       let noted = false;
       const step = (s: Omit<Step, "at" | "tool">) => onStep?.({ at: new Date().toISOString(), tool: path, ...s });
       const ctx: LiveContext = {
@@ -113,6 +118,7 @@ export class Toolset {
           if (tool.kind !== "write") throw new Error(`read tool ${path} tried to move money`);
           label = e.label;
           admit(e);
+          admitted.push(e);
         },
         note: (n) => {
           noted = true;
@@ -122,6 +128,7 @@ export class Toolset {
       try {
         const result = await tool.live(args as never, ctx);
         if (tool.kind === "write" && !noted) step({ status: "done", label });
+        for (const e of admitted) complete?.(e);
         return result;
       } catch (err) {
         const detail = err instanceof Error ? err.message : String(err);
@@ -134,8 +141,11 @@ export class Toolset {
 }
 
 /** Look up a scenario value for a tool: a constant, or a function of the call's arguments. */
-export function fromScenario<T>(scenario: Scenario, tool: string, args: unknown): T {
+export function fromScenario<T>(scenario: Scenario, tool: string, args: unknown, clock?: Clock): T {
   const entry = scenario.data[tool];
   if (entry === undefined) throw new Error(`scenario "${scenario.name}" has no data for ${tool}`);
-  return (typeof entry === "function" ? (entry as (a: unknown) => T)(args) : entry) as T;
+  if (typeof entry !== "function") return entry as T;
+  const now = clock ? clock.now() : Date.now();
+  const at: Moment = { now, elapsedMs: clock ? now - clock.start : 0 };
+  return (entry as (a: unknown, at: Moment) => T)(args, at);
 }

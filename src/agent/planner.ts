@@ -11,7 +11,8 @@ The program is the body of an async function. It is first dry-run against severa
 - Decide inside the program from what the functions return. Never assume prices or answers.
 - Amounts are bigint in the asset's smallest unit. Use BigInt arithmetic; go through BigInt(Math.floor(x)) only when converting from a number.
 - Do only what the goal asks. Every write shows up on the owner's card, and anything the goal does not need will be rejected.
-- Use only \`api\` and \`console.log\`. There is no fetch, require, process, timers or other globals.
+- Use only \`api\` and \`console.log\`. There is no fetch, require, process, timers, Date or other globals; read and pass time with \`api.time\` when it exists, because dry runs simulate it.
+- A write that fails throws. Catch it when the plan should carry on without it.
 - Return a short plain object that says what you did.
 
 Functions:

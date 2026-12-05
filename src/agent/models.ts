@@ -58,3 +58,19 @@ export function modelFromEnv(prefix: string, env: NodeJS.ProcessEnv = process.en
     timeoutMs: env[`${prefix}TIMEOUT_MS`] ? Number(env[`${prefix}TIMEOUT_MS`]) : undefined,
   };
 }
+
+/** Try the primary model, and the fallback when the primary errors (offline, overloaded, timed out). */
+export function withFallback(primary: ChatModel, fallback?: ChatModel): ChatModel {
+  if (!fallback) return primary;
+  return async (messages, opts) => {
+    try {
+      return await primary(messages, opts);
+    } catch (err) {
+      try {
+        return await fallback(messages, opts);
+      } catch (err2) {
+        throw new Error(`${err instanceof Error ? err.message : String(err)}; fallback: ${err2 instanceof Error ? err2.message : String(err2)}`);
+      }
+    }
+  };
+}

@@ -27,18 +27,55 @@ export interface Card {
   recipients: Record<string, Record<Asset, bigint>>;
   /** The dry-run scenarios the worst case was taken over. */
   scenarios: string[];
+  /** Longest the plan waited in any dry run (simulated time). The live run is stopped well past it. */
+  maxDurationMs?: number;
 }
 
 /** A hypothetical world for a dry run: read results, keyed by tool name. */
+/**
+ * One hypothetical world for a dry run. `data` maps a tool path to what it
+ * returns there: a constant, or a function of the call's arguments and the
+ * simulated time, so a scenario can describe a market path over the next hour.
+ */
 export interface Scenario {
   name: string;
   data: Record<string, unknown>;
+  /** Simulated start time (ms since epoch). Defaults to the real time when the dry run starts. */
+  start?: number;
+}
+
+/** Simulated time for dry runs: sleeping advances it instantly. */
+export interface Clock {
+  readonly start: number;
+  now(): number;
+  sleep(ms: number): void;
+}
+
+export function virtualClock(start = Date.now()): Clock {
+  let t = start;
+  return {
+    start,
+    now: () => t,
+    sleep: (ms) => {
+      if (Number.isFinite(ms) && ms > 0) t += ms;
+    },
+  };
+}
+
+/** Where a scenario function is being asked from: the simulated moment. */
+export interface Moment {
+  now: number;
+  elapsedMs: number;
 }
 
 export interface DryContext {
   scenario: Scenario;
   /** Writes call this instead of acting. */
   record(effect: Effect): void;
+  /** Simulated time for this run. */
+  clock: Clock;
+  /** Effects recorded so far in this run, oldest first. */
+  effects: readonly Effect[];
 }
 
 export interface LiveContext {

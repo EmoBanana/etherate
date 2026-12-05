@@ -36,7 +36,7 @@ const maxInto = (into: Record<Asset, bigint>, from: Record<Asset, bigint>) => {
  * Worst case across dry runs: the most that could leave, the most each
  * recipient could get, and the least that is guaranteed to arrive.
  */
-export function worstCase(goal: string, planHash: string, runs: { scenario: string; effects: Effect[] }[]): Card {
+export function worstCase(goal: string, planHash: string, runs: { scenario: string; effects: Effect[]; elapsedMs?: number }[]): Card {
   if (runs.length === 0) throw new Error("need at least one dry run");
   const all = runs.map((r) => totals(r.effects));
   const card: Card = { goal, planHash, maxOut: {}, minIn: {}, recipients: {}, scenarios: runs.map((r) => r.scenario) };
@@ -48,6 +48,8 @@ export function worstCase(goal: string, planHash: string, runs: { scenario: stri
   for (const a of inAssets) {
     card.minIn[a] = all.map((t) => t.in[a] ?? 0n).reduce((x, y) => (y < x ? y : x));
   }
+  const longest = Math.max(0, ...runs.map((r) => r.elapsedMs ?? 0));
+  if (longest > 0) card.maxDurationMs = longest;
   return card;
 }
 
@@ -58,15 +60,33 @@ const list = (m: Record<Asset, bigint>) =>
     .map(([a, v]) => formatAmount(a, v))
     .join(", ") || "nothing";
 
+/** "45 s", "12 min", "1 h 30 min". */
+export function duration(ms: number): string {
+  const s = Math.ceil(ms / 1000);
+  if (s < 90) return `${s} s`;
+  const m = Math.ceil(s / 60);
+  if (m < 90) return `${m} min`;
+  const h = Math.floor(m / 60);
+  return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+}
+
+/** How long past its signed duration a live run may go before it is stopped. */
+export function liveDeadlineMs(card: Card): number {
+  const d = card.maxDurationMs ?? 0;
+  return Math.max(15 * 60_000, Math.ceil(d * 1.2) + 5 * 60_000);
+}
+
 /** The lines the owner actually reads before signing. */
 export function cardLines(card: Card, name: (recipient: string) => string = (r) => r): string[] {
   const recipients = Object.keys(card.recipients).sort().map(name);
-  return [
+  const lines = [
     `Goal: ${card.goal}`,
     `At most leaves: ${list(card.maxOut)}`,
     `At least arrives: ${list(card.minIn)}`,
     `Paid only to: ${recipients.length ? recipients.join(", ") : "nobody"}`,
   ];
+  if (card.maxDurationMs) lines.push(`Runs for at most: ${duration(card.maxDurationMs)}`);
+  return lines;
 }
 
 export function renderCard(card: Card, name?: (recipient: string) => string): string {

@@ -1,3 +1,4 @@
+import { liveDeadlineMs } from "./card.js";
 import { PlanFailed, type Executor } from "./executor.js";
 import { Guard } from "./guard.js";
 import { planHash } from "./hash.js";
@@ -25,6 +26,7 @@ export async function runSigned(args: {
   timeoutMs?: number;
   /** Called as each step happens, for live progress. */
   onStep?: (s: Step) => void;
+  signal?: AbortSignal;
 }): Promise<LiveRun> {
   if (planHash(args.card.goal, args.code) !== args.card.planHash) {
     throw new Error("this program is not the one that was signed");
@@ -36,8 +38,9 @@ export async function runSigned(args: {
     args.onStep?.(s);
   };
   try {
-    const { value, logs } = await args.executor.run(args.code, args.toolset.paths, args.toolset.liveCall(guard.admit, onStep), {
-      timeoutMs: args.timeoutMs ?? 15 * 60_000,
+    const { value, logs } = await args.executor.run(args.code, args.toolset.paths, args.toolset.liveCall(guard.admit, onStep, guard.complete), {
+      timeoutMs: args.timeoutMs ?? liveDeadlineMs(args.card),
+      signal: args.signal,
     });
     return { ok: true, value, logs, steps, guard };
   } catch (err) {
