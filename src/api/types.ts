@@ -181,6 +181,8 @@ export interface SellerView {
   measurable?: boolean;
   /** Mean score of scored answers (0 to 1), for measurable sellers. */
   track?: { answers: number; scored: number; score: number | null };
+  /** When the seller was found through ENS: its records, and whether its endpoint matches them. */
+  ens?: { verified: boolean; records: Record<string, string>; error?: string };
 }
 
 export interface ConfigView {
@@ -190,5 +192,7 @@ export interface ConfigView {
   explorer: string;
   planner?: string;
   audit?: { topicId: string; link: string };
+  /** The ENS name the seller directory is read from (Sepolia), with its records. */
+  ens?: { name: string; records: Record<string, string>; app: string };
   jury: { seats: { seat: string; family: string; model: string }[]; planCheckPrice?: AmountView; workCheckPrice?: AmountView; warnings: string[] };
 }

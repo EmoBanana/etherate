@@ -28,7 +28,7 @@ Poll `GET /jobs/:id` every second or two, or listen to `GET /jobs/:id/events`.
 
 ### `GET /config`
 
-Network, the owner address that must sign, the agent account, the explorer base, the planner model, the audit topic and the jury seats with check prices. Show `jury.warnings` to the person setting it up. Sample: [`config.json`](samples/config.json).
+Network, the owner address that must sign, the agent account, the explorer base, the planner model, the audit topic, the ENS directory name with its records and an ENS app link (when `ENS_DIRECTORY` is set), and the jury seats with check prices. Show `jury.warnings` to the person setting it up. Sample: [`config.json`](samples/config.json).
 
 ### `GET /stats`
 
@@ -36,7 +36,9 @@ Totals for a dashboard: jobs, completed jobs, what sellers were paid out of escr
 
 ### `GET /sellers`
 
-The seller agents in the directory, refreshed on each call: name, URL, what they sell, `status` (`online`/`offline`), `price` (with `payTo`), `measurable`, and `track` (answers, scored, mean score 0 to 1) for measurable sellers.
+The seller agents in the directory, refreshed on each call: name, URL, what they sell, `status` (`online`/`offline`), `price` (with `payTo`), `measurable`, `track` (answers, scored, mean score 0 to 1) for measurable sellers, and `ens` (its records, and `verified`: whether its endpoint matches them) when the directory comes from ENS.
+
+The API also serves each built-in seller under `/sellers/<name>` (for example `/sellers/forecast`): `GET` is its manifest, `POST /sellers/<name>/ask` is the x402 endpoint.
 
 ### `POST /jobs`
 

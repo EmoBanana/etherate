@@ -56,6 +56,8 @@ export interface Config {
   topicId?: string;
   facilitatorUrl: string;
   sellers: { name: string; url: string }[];
+  /** True when SELLERS was set explicitly. */
+  sellersFromEnv: boolean;
   sellerAccounts?: State["sellers"];
   juryAccount?: string;
   /** The escrow account and its key, for paying sellers at settlement. */
@@ -70,6 +72,11 @@ export interface Config {
   checkPrices: { plan: string; work: string };
   swapGas?: number;
   apiPort: number;
+  /** Where outside agents reach this machine (a tunnel URL), for ENS url records. */
+  publicUrl?: string;
+  /** ENS name whose records list the sellers (Sepolia), instead of SELLERS. */
+  ensDirectory?: string;
+  ensRpcUrl?: string;
   /** Seller ports for the built-in demo sellers and the jury seller. */
   sellerPorts: { forecast: number; volatility: number; liquidity: number; jury: number };
 }
@@ -98,6 +105,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     topicId: env.HEDERA_TOPIC_ID || state.topicId,
     facilitatorUrl: env.X402_FACILITATOR_URL || "https://api.testnet.blocky402.com",
     sellers,
+    sellersFromEnv: Boolean(env.SELLERS),
     sellerAccounts: state.sellers,
     juryAccount: env.JURY_ACCOUNT_ID || state.jury,
     escrow: state.escrow && readKeys().escrow?.accountId === state.escrow ? readKeys().escrow : undefined,
@@ -109,6 +117,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     checkPrices: { plan: env.PLAN_CHECK_PRICE || "0.05", work: env.WORK_CHECK_PRICE || "0.02" },
     swapGas: env.SWAP_GAS ? Number(env.SWAP_GAS) : undefined,
     apiPort: Number(env.PORT || 8787),
+    publicUrl: env.PUBLIC_URL ? env.PUBLIC_URL.replace(/\/$/, "") : undefined,
+    ensDirectory: env.ENS_DIRECTORY || undefined,
+    ensRpcUrl: env.ENS_RPC_URL || undefined,
     sellerPorts: {
       forecast: Number(env.SELLER_1_PORT || 4101),
       volatility: Number(env.SELLER_2_PORT || 4102),

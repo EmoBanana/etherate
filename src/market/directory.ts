@@ -1,4 +1,5 @@
 import { formatAmount } from "../core/assets.js";
+import { readEnsDirectory, type EnsReader } from "./ens.js";
 import type { SellerManifest } from "./manifest.js";
 
 export interface SellerEntry {
@@ -7,6 +8,8 @@ export interface SellerEntry {
   online: boolean;
   manifest?: SellerManifest;
   error?: string;
+  /** What the seller's ENS name says, when it was found through ENS. */
+  ens?: { records: Record<string, string>; payTo?: string };
 }
 
 /**
@@ -16,11 +19,29 @@ export interface SellerEntry {
 export class SellerDirectory {
   private entries = new Map<string, SellerEntry>();
 
+  /** The directory's own ENS name and records, when it was read from ENS. */
+  ens?: { root: string; records: Record<string, string>; missing: string[] };
+
   constructor(
-    list: { name: string; url: string }[],
+    list: { name: string; url: string; ens?: SellerEntry["ens"] }[],
     private f: typeof fetch = fetch,
   ) {
-    for (const s of list) this.entries.set(s.name, { name: s.name, url: s.url.replace(/\/$/, ""), online: false });
+    for (const s of list) this.entries.set(s.name, { name: s.name, url: s.url.replace(/\/$/, ""), online: false, ...(s.ens ? { ens: s.ens } : {}) });
+  }
+
+  /**
+   * The market as published in ENS: the root name lists the sellers, each
+   * seller's name gives its endpoint and the account its quotes must pay.
+   * A seller whose endpoint disagrees with its name is kept offline.
+   */
+  static async fromEns(reader: EnsReader, root: string, f?: typeof fetch): Promise<SellerDirectory> {
+    const dir = await readEnsDirectory(reader, root);
+    const d = new SellerDirectory(
+      dir.sellers.map((s) => ({ name: s.name, url: s.url, ens: { records: s.records, payTo: s.payTo } })),
+      f,
+    );
+    d.ens = { root, records: dir.root, missing: dir.missing };
+    return d;
   }
 
   /** Parse "name=url,name=url" (the SELLERS environment variable). */
@@ -43,7 +64,10 @@ export class SellerDirectory {
         try {
           const res = await this.f(e.url, { headers: { accept: "application/json" } });
           if (!res.ok) throw new Error(`status ${res.status}`);
-          e.manifest = (await res.json()) as SellerManifest;
+          const m = (await res.json()) as SellerManifest;
+          if (e.ens && m.name !== e.name) throw new Error(`the endpoint calls itself ${m.name}, not its ENS name ${e.name}`);
+          if (e.ens?.payTo && m.price?.payTo !== e.ens.payTo) throw new Error(`its quotes pay ${m.price?.payTo}, but its ENS name says ${e.ens.payTo}`);
+          e.manifest = m;
           e.online = true;
           e.error = undefined;
         } catch (err) {

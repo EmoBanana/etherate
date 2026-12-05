@@ -157,6 +157,7 @@ export function sellerViews(directory: SellerDirectory, track?: TrackRecord): Se
   return directory.list().map((e) => {
     const m = e.manifest;
     const view: SellerView = { name: e.name, url: e.url, service: m?.service ?? "", status: e.online ? "online" : "offline" };
+    if (e.ens) view.ens = { verified: e.online, records: e.ens.records, ...(e.error ? { error: e.error } : {}) };
     if (m) {
       view.price = { ...amountView(m.price.asset, BigInt(m.price.amount)), payTo: m.price.payTo };
       view.measurable = m.measurable;

@@ -9,7 +9,7 @@ import type { ConfigView, StatsView } from "./types.js";
 const flag = (x: unknown, fallback: boolean) => (typeof x === "boolean" ? x : x === "true" ? true : x === "false" ? false : fallback);
 
 /** The HTTP API the frontend builds against. See docs/API.md. */
-export function apiApp(rt: Runtime, opts: { corsOrigin?: string } = {}): Express {
+export function apiApp(rt: Runtime, opts: { corsOrigin?: string; mounts?: { path: string; app: Express }[] } = {}): Express {
   const app = express();
   const view = (job: Job) => jobView(job, { network: rt.network, name: rt.name, settlement: rt.jobs.settlement(job.id) });
 
@@ -40,6 +40,7 @@ export function apiApp(rt: Runtime, opts: { corsOrigin?: string } = {}): Express
       explorer: `https://hashscan.io/${net}`,
       ...(c.planner ? { planner: c.planner.model } : {}),
       ...(c.topicId ? { audit: { topicId: c.topicId, link: hashscan(rt.network, "topic", c.topicId) } } : {}),
+      ...(rt.directory.ens ? { ens: { name: rt.directory.ens.root, records: rt.directory.ens.records, app: `https://sepolia.app.ens.domains/${rt.directory.ens.root}` } } : {}),
       jury: {
         seats: rt.seats.map((s) => ({ seat: s.id, family: s.family, model: s.model })),
         ...(paid ? { planCheckPrice: amountView("USDC", toUnits("USDC", c.checkPrices.plan)), workCheckPrice: amountView("USDC", toUnits("USDC", c.checkPrices.work)) } : {}),
@@ -97,6 +98,8 @@ export function apiApp(rt: Runtime, opts: { corsOrigin?: string } = {}): Express
   app.post("/jobs/:id/cancel", (req, res) => {
     res.json(view(rt.jobs.cancel(String(req.params.id))));
   });
+
+  for (const m of opts.mounts ?? []) app.use(m.path, m.app);
 
   app.use((_req, res) => {
     res.status(404).json({ error: "not found" });

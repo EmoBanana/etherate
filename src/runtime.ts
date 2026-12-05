@@ -23,10 +23,20 @@ import { independenceWarnings, seatsFrom, type Seat } from "./jury/jury.js";
 import { Buyer } from "./market/buyer.js";
 import { SellerDirectory } from "./market/directory.js";
 import { marketTools } from "./market/tools.js";
+import { viemEnsReader } from "./market/ens.js";
 import { TrackRecord } from "./market/track.js";
 
-export const DEMO_SELLERS = { forecast: "forecast.etherate.eth", volatility: "volatility.etherate.eth", liquidity: "liquidity.etherate.eth" };
-export const JURY_SELLER = "jury.etherate.eth";
+export interface SellerNames {
+  forecast: string;
+  volatility: string;
+  liquidity: string;
+  jury: string;
+}
+
+/** The built-in sellers' names: subnames of the ENS directory when there is one. */
+export function sellerNames(root = "etherate.eth"): SellerNames {
+  return { forecast: `forecast.${root}`, volatility: `volatility.${root}`, liquidity: `liquidity.${root}`, jury: `jury.${root}` };
+}
 
 export interface Runtime {
   config: Config;
@@ -46,8 +56,21 @@ export interface Runtime {
   /** Root audit log (no job context): topic-level events such as scoring. */
   audit: AuditLog;
   name(recipient: string): string;
+  /** Names of the built-in sellers and the jury. */
+  sellers: SellerNames;
   tools(hooks?: ToolHooks): Toolset;
   close(): void;
+}
+
+/** Where the built-in sellers listen when SELLERS is not set. */
+export function defaultSellers(config: Config): { name: string; url: string }[] {
+  const n = sellerNames(config.ensDirectory);
+  const p = config.sellerPorts;
+  return [
+    { name: n.forecast, url: `http://localhost:${p.forecast}` },
+    { name: n.volatility, url: `http://localhost:${p.volatility}` },
+    { name: n.liquidity, url: `http://localhost:${p.liquidity}` },
+  ];
 }
 
 /** Everything wired from configuration: one place for the terminal, the API and the sellers. */
@@ -65,7 +88,14 @@ export async function createRuntime(config: Config = loadConfig()): Promise<Runt
     }
   }
   const buyer = config.operator ? new Buyer({ network, signer: x402Signer(network, config.operator) }) : undefined;
-  const directory = new SellerDirectory(config.sellers);
+  let directory = new SellerDirectory(config.sellersFromEnv ? config.sellers : defaultSellers(config));
+  if (config.ensDirectory) {
+    try {
+      directory = await SellerDirectory.fromEns(viemEnsReader(config.ensRpcUrl), config.ensDirectory);
+    } catch (err) {
+      console.warn(`ENS directory ${config.ensDirectory} could not be read (${err instanceof Error ? err.message : String(err)}); using SELLERS instead`);
+    }
+  }
   const track = new TrackRecord(join(STATE_DIR, "track.json"));
   const seats = seatsFrom(config.jurors);
   const warnings = independenceWarnings(config.planner, config.jurors);
@@ -74,16 +104,19 @@ export async function createRuntime(config: Config = loadConfig()): Promise<Runt
   else if (seats.length < 3) warnings.push(`only ${seats.length} juror(s) configured; three from different families are recommended`);
   if (!config.operator) warnings.push("no Hedera account: set HEDERA_ACCOUNT_ID and HEDERA_PRIVATE_KEY for live runs");
   if (!config.topicId) warnings.push("no audit topic yet: run `npm run setup` to create one; until then the trail is kept in memory");
+  if (directory.ens?.missing.length) warnings.push(`ENS names without a url record: ${directory.ens.missing.join(", ")} (run npm run ens)`);
+  if (config.ensDirectory && !directory.ens) warnings.push(`ENS_DIRECTORY ${config.ensDirectory} could not be read`);
   const planner = config.planner
     ? withFallback(openAiCompatible(config.planner), config.plannerFallback ? openAiCompatible(config.plannerFallback) : undefined)
     : undefined;
 
+  const names = sellerNames(config.ensDirectory);
   const routerId = SAUCERSWAP[network].router;
   const name = (id: string) => {
     if (id === routerId) return "SaucerSwap";
     if (config.escrow && id === config.escrow.accountId) return "escrow (sellers paid by quality)";
     if (config.treasuryAccount && id === config.treasuryAccount) return "Etherate treasury";
-    if (config.juryAccount && id === config.juryAccount) return JURY_SELLER;
+    if (config.juryAccount && id === config.juryAccount) return names.jury;
     return directory.nameOf(id) ?? id;
   };
 
@@ -135,7 +168,7 @@ export async function createRuntime(config: Config = loadConfig()): Promise<Runt
     planner,
     seats,
     directory,
-    snapshot: () => takeSnapshot({ network, mirror, feed, account: config.operator?.accountId, evm, directory, buyer, demoSellers: DEMO_SELLERS }),
+    snapshot: () => takeSnapshot({ network, mirror, feed, account: config.operator?.accountId, evm, directory, buyer, demoSellers: names }),
     describe: (snap) => describeWorld(snap, { network, account: config.operator?.accountId, directory, track, paths: MARKET_PATHS }),
     audit,
     name,
@@ -162,6 +195,7 @@ export async function createRuntime(config: Config = loadConfig()): Promise<Runt
     jobs,
     audit: root,
     name,
+    sellers: names,
     tools,
     close: () => hedera?.client.close(),
   };

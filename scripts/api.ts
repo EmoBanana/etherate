@@ -1,4 +1,4 @@
-/** Start the HTTP API only: npm run api */
+/** Start the HTTP API only (no sellers): npm run api */
 import { createRuntime } from "../src/runtime.js";
 import { startApi } from "../src/serve.js";
 

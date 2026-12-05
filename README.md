@@ -49,6 +49,12 @@ Three x402 seller agents on Hedera, paid in USDC through a facilitator (Blocky40
 
 The jury is a fourth seller (`jury.etherate.eth`) that any agent can pay for a plan check or work check. Payment settles only after an answer is delivered, so a failed answer costs nothing. The three demo sellers take their fees into escrow and are paid by quality when each job settles (`npm start` settles due jobs every minute; `npm run settle` does it by hand).
 
+## Find sellers by ENS name
+
+With `ENS_DIRECTORY` set (for example `etherate.eth` on Sepolia), the seller directory comes from ENS instead of configuration: the root name's `com.etherate.sellers` record lists the seller names, and each seller name carries its endpoint (`url`), the account its quotes must pay (`com.etherate.payto`), the account it earns into (`com.etherate.hedera`), its network and price, and optionally its track record (`com.etherate.track`). The root also names the HCS audit topic (`com.etherate.topic`) and the agent's Hedera account. A seller whose endpoint disagrees with its name (a different payee, or a manifest claiming another name) is kept offline, so the name vouches for the agent behind it.
+
+`npm run ens` shows what each name should say and what it says now; `npm run ens -- --write` sets the records with the owner's Sepolia key (or set them by hand in the ENS app). With `PUBLIC_URL` set, the API serves every seller under `/sellers/<name>`, so one public URL reaches the whole market.
+
 ## Run it (macOS)
 
 Needs Node 20+, and Ollama for local models.
