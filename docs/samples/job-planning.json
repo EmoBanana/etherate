@@ -1,0 +1,19 @@
+{
+  "id": "cb18822aff",
+  "goal": "Swap 100 HBAR into USDC now",
+  "status": "planning",
+  "createdAt": "2026-12-05T14:13:02.934Z",
+  "updatedAt": "2026-12-05T14:13:02.934Z",
+  "options": {
+    "planCheck": true,
+    "workCheck": false
+  },
+  "attempts": [],
+  "jury": {
+    "work": [],
+    "fees": []
+  },
+  "audit": {
+    "messages": []
+  }
+}

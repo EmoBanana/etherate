@@ -1,0 +1,41 @@
+{
+  "network": "hedera:testnet",
+  "owner": "0xB88018255BA603B849Bcc6Aa398755abe1621EFe",
+  "agentAccount": "0.0.11730923",
+  "explorer": "https://hashscan.io/testnet",
+  "planner": "gemma4",
+  "audit": {
+    "topicId": "0.0.5000",
+    "link": "https://hashscan.io/testnet/topic/0.0.5000"
+  },
+  "jury": {
+    "seats": [
+      {
+        "seat": "juror-1",
+        "family": "deepseek",
+        "model": "deepseek-test"
+      },
+      {
+        "seat": "juror-2",
+        "family": "moonshot",
+        "model": "moonshot-test"
+      },
+      {
+        "seat": "juror-3",
+        "family": "minimax",
+        "model": "minimax-test"
+      }
+    ],
+    "planCheckPrice": {
+      "asset": "USDC",
+      "amount": "50000",
+      "display": "0.05 USDC"
+    },
+    "workCheckPrice": {
+      "asset": "USDC",
+      "amount": "20000",
+      "display": "0.02 USDC"
+    },
+    "warnings": []
+  }
+}

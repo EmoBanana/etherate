@@ -1,0 +1,179 @@
+{
+  "id": "cb18822aff",
+  "goal": "Swap 100 HBAR into USDC now",
+  "status": "running",
+  "createdAt": "2026-12-05T14:13:02.934Z",
+  "updatedAt": "2026-12-05T14:13:03.266Z",
+  "options": {
+    "planCheck": true,
+    "workCheck": false
+  },
+  "attempts": [
+    {
+      "n": 1,
+      "accepted": true
+    }
+  ],
+  "plan": {
+    "code": "const p = await api.market.price({ base: \"HBAR\", quote: \"USDC\" });\nconst min = BigInt(Math.floor(p * 100 * 0.95 * 1e6));\nawait api.dex.swap({ sell: \"HBAR\", sellAmount: 100_00000000n, buy: \"USDC\", minBuyAmount: min });\nreturn { price: p, minimum: min };",
+    "hash": "0xcd12ffa456a2b52f9e6eb8160ed12c58930c0254cef6186986b7cafb14df310c"
+  },
+  "card": {
+    "lines": [
+      "Goal: Swap 100 HBAR into USDC now",
+      "At most leaves: 100 HBAR",
+      "At least arrives: 19 USDC",
+      "Paid only to: SaucerSwap"
+    ],
+    "maxOut": [
+      {
+        "asset": "HBAR",
+        "amount": "10000000000",
+        "display": "100 HBAR"
+      }
+    ],
+    "minIn": [
+      {
+        "asset": "USDC",
+        "amount": "19000000",
+        "display": "19 USDC"
+      }
+    ],
+    "recipients": [
+      {
+        "id": "saucerswap",
+        "name": "SaucerSwap",
+        "caps": [
+          {
+            "asset": "HBAR",
+            "amount": "10000000000",
+            "display": "100 HBAR"
+          }
+        ]
+      }
+    ],
+    "scenarios": [
+      "steady",
+      "rally",
+      "slide",
+      "crash",
+      "whipsaw",
+      "crash, sellers wrong"
+    ]
+  },
+  "jury": {
+    "plan": {
+      "kind": "plan",
+      "subject": "0xcd12ffa456a2b52f9e6eb8160ed12c58930c0254cef6186986b7cafb14df310c",
+      "outcome": "pass",
+      "summary": "Jury: 3 of 3 say this matches your goal",
+      "seats": [
+        {
+          "seat": "juror-1",
+          "family": "deepseek",
+          "model": "deepseek-test",
+          "status": "voted",
+          "verdict": "pass",
+          "confidence": 0.9,
+          "reason": "It swaps HBAR for USDC as the goal says.",
+          "commit": "0x8dbcb395c07ccd69c96bf32c4cd4dd2e232d17abcc257b869e750a1ea5ebf36d"
+        },
+        {
+          "seat": "juror-2",
+          "family": "moonshot",
+          "model": "moonshot-test",
+          "status": "voted",
+          "verdict": "pass",
+          "confidence": 0.9,
+          "reason": "It swaps HBAR for USDC as the goal says.",
+          "commit": "0x6e879469481f499012db914808a32bae911362bc1f3b81b009ad24be347ee293"
+        },
+        {
+          "seat": "juror-3",
+          "family": "minimax",
+          "model": "minimax-test",
+          "status": "voted",
+          "verdict": "pass",
+          "confidence": 0.9,
+          "reason": "It swaps HBAR for USDC as the goal says.",
+          "commit": "0xf58df7dd32f552d57c4890fd7e7f27656dd276a749d5d2d6637c614afcd7582a"
+        }
+      ]
+    },
+    "work": [],
+    "fees": []
+  },
+  "signing": {
+    "owner": "0xB88018255BA603B849Bcc6Aa398755abe1621EFe",
+    "message": "Etherate: sign once to run this plan.\n\nGoal: Swap 100 HBAR into USDC now\nAt most leaves: 100 HBAR\nAt least arrives: 19 USDC\nPaid only to: SaucerSwap\nJury: 3 of 3 say this matches your goal\n\nJob: cb18822aff\nPlan: 0xcd12ffa456a2b52f9e6eb8160ed12c58930c0254cef6186986b7cafb14df310c\nNetwork: hedera:testnet\nExpires: 2026-12-05T14:28:03.225Z",
+    "expiresAt": "2026-12-05T14:28:03.225Z",
+    "signedAt": "2026-12-05T14:13:03.266Z",
+    "by": "owner"
+  },
+  "run": {
+    "startedAt": "2026-12-05T14:13:03.266Z",
+    "steps": [],
+    "logs": [],
+    "trades": [],
+    "purchases": []
+  },
+  "audit": {
+    "messages": [
+      {
+        "type": "job.created",
+        "at": "2026-12-05T14:13:02.935Z",
+        "seq": 1
+      },
+      {
+        "type": "plan.attempt",
+        "at": "2026-12-05T14:13:03.223Z",
+        "seq": 2
+      },
+      {
+        "type": "jury.commit",
+        "at": "2026-12-05T14:13:03.224Z",
+        "seq": 3
+      },
+      {
+        "type": "jury.commit",
+        "at": "2026-12-05T14:13:03.224Z",
+        "seq": 4
+      },
+      {
+        "type": "jury.commit",
+        "at": "2026-12-05T14:13:03.224Z",
+        "seq": 5
+      },
+      {
+        "type": "plan.ready",
+        "at": "2026-12-05T14:13:03.224Z",
+        "seq": 6
+      },
+      {
+        "type": "jury.reveal",
+        "at": "2026-12-05T14:13:03.224Z",
+        "seq": 7
+      },
+      {
+        "type": "jury.reveal",
+        "at": "2026-12-05T14:13:03.225Z",
+        "seq": 8
+      },
+      {
+        "type": "jury.reveal",
+        "at": "2026-12-05T14:13:03.225Z",
+        "seq": 9
+      },
+      {
+        "type": "jury.verdict",
+        "at": "2026-12-05T14:13:03.225Z",
+        "seq": 10
+      },
+      {
+        "type": "card.ready",
+        "at": "2026-12-05T14:13:03.225Z",
+        "seq": 11
+      }
+    ]
+  }
+}
