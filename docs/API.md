@@ -1,6 +1,6 @@
 # Etherate HTTP API
 
-`npm start` serves it on `http://localhost:8787` (set `PORT` to change). JSON in, JSON out. Amounts are strings of smallest units, because bigint does not survive JSON; every amount also has `display`, ready to show. Types are in [`src/api/types.ts`](../src/api/types.ts). Real responses are in [`docs/samples/`](samples).
+`npm start` serves it on `http://localhost:8787` (set `PORT` to change). `npm run paper` serves the same API with nothing moving and no keys needed: any wallet may sign, and steps carry `detail: "paper: nothing moved"`. JSON in, JSON out. Amounts are strings of smallest units, because bigint does not survive JSON; every amount also has `display`, ready to show. Types are in [`src/api/types.ts`](../src/api/types.ts). Real responses are in [`docs/samples/`](samples).
 
 CORS is open (`*`) unless `CORS_ORIGIN` is set. There is no auth: run it on your own machine.
 

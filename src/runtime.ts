@@ -74,7 +74,8 @@ export function defaultSellers(config: Config): { name: string; url: string }[] 
 }
 
 /** Everything wired from configuration: one place for the terminal, the API and the sellers. */
-export async function createRuntime(config: Config = loadConfig()): Promise<Runtime> {
+export async function createRuntime(config: Config = loadConfig(), opts: { paper?: boolean } = {}): Promise<Runtime> {
+  if (opts.paper) return createPaperRuntime(config);
   const network = config.network;
   const mirror = MirrorNode.for(network);
   const feed = defaultFeed();
@@ -214,4 +215,54 @@ export async function scoreTrackRecords(rt: Runtime): Promise<number> {
     }
   }
   return scored.length;
+}
+
+/**
+ * Paper mode: the whole flow (planner, dry runs, jury, signature, run, receipts)
+ * with nothing moving and no keys needed. Without a planner or jurors
+ * configured it uses canned ones. Any wallet may sign; it becomes the owner of
+ * record for that job.
+ */
+async function createPaperRuntime(config: Config): Promise<Runtime> {
+  const { cannedPlanner, cannedSeats, paperDirectory, paperSnapshot, paperTools, tryHistory } = await import("./paper.js");
+  const { demoSellers } = await import("./demo/sellers.js");
+  const network = config.network;
+  const mirror = MirrorNode.for(network);
+  const feed = defaultFeed();
+  const names = sellerNames(config.ensDirectory);
+  const specs = demoSellers({ network, payTo: { forecast: "0.0.5001", volatility: "0.0.5002", liquidity: "0.0.5003" }, feed, mirror, names });
+  const directory = paperDirectory(new SellerDirectory(defaultSellers(config)), specs);
+  const track = new TrackRecord(join(STATE_DIR, "paper-track.json"));
+  const seats = config.jurors.length ? seatsFrom(config.jurors) : cannedSeats();
+  const planner = config.planner
+    ? withFallback(openAiCompatible(config.planner), config.plannerFallback ? openAiCompatible(config.plannerFallback) : undefined)
+    : cannedPlanner;
+  const routerId = SAUCERSWAP[network].router;
+  const name = (id: string) => (id === routerId ? "SaucerSwap" : (directory.nameOf(id) ?? id));
+  const snapshot = async () => paperSnapshot({ network, price: 0.2, history: await tryHistory(feed), specs, demoSellers: names });
+  const fallback = () => paperSnapshot({ network, price: 0.2, specs, demoSellers: names });
+  const tools = (hooks: ToolHooks = {}) =>
+    new Toolset().add(...paperTools([...hederaTools({ network, mirror, feed }), ...marketTools({ directory, track })], hooks, { fallback, speed: Number(process.env.PAPER_SPEED || 30) }));
+  const warnings = [
+    "paper mode: nothing moves on any chain; transactions are simulated",
+    ...(config.planner ? [] : ["paper mode: no planner configured, so every job gets the worked example plan"]),
+    ...(config.jurors.length ? [] : ["paper mode: no jurors configured, so canned jurors vote"]),
+  ];
+  const jobs = new JobService({
+    network,
+    executor: new SandboxExecutor(),
+    tools,
+    planner,
+    seats,
+    directory,
+    snapshot,
+    describe: (snap) => describeWorld(snap, { network, directory, track, paths: MARKET_PATHS }),
+    audit: () => new MemoryLog(),
+    name,
+    owner: config.ownerAddress as `0x${string}` | undefined,
+    anySigner: true,
+    feed,
+    track,
+  });
+  return { config, network, mirror, feed, directory, track, seats, planner, warnings, jobs, audit: new MemoryLog(), name, sellers: names, tools, close: () => undefined };
 }

@@ -6,6 +6,7 @@
   "description": "Your agent iterates. You sign once.",
   "scripts": {
     "start": "tsx scripts/start.ts",
+    "paper": "tsx scripts/paper.ts",
     "setup": "tsx scripts/setup.ts",
     "doctor": "tsx scripts/doctor.ts",
     "pools": "tsx scripts/pools.ts",

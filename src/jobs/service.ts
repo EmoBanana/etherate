@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { verifyMessage } from "viem";
+import { recoverMessageAddress, verifyMessage } from "viem";
 import type { ChatModel } from "../agent/models.js";
 import { draftPlan, type Attempt } from "../agent/planner.js";
 import { benchmarkTrades, type Benchmark } from "../agent/benchmark.js";
@@ -39,6 +39,8 @@ export interface JobOptions {
 export interface ToolHooks {
   onTrade?: (t: Trade) => void;
   onPurchase?: (p: Purchase) => void;
+  /** The live snapshot this job was planned from (paper mode runs against it). */
+  snapshot?: MarketSnapshot;
 }
 
 /** Fees for jury checks, paid to the jury's account when a verdict is given. */
@@ -74,6 +76,8 @@ export interface JobDeps {
   /** Readable name for a recipient account. */
   name(recipient: string): string;
   owner?: `0x${string}`;
+  /** Paper mode only: accept any wallet's signature of the message and record it as the owner. */
+  anySigner?: boolean;
   feed: PriceFeed;
   track?: TrackRecord;
   fees?: CheckFees;
@@ -122,6 +126,8 @@ export interface Job {
   card?: Card;
   cardLines?: string[];
   runs?: DryRun[];
+  /** Internal: what the plan was drafted against. */
+  snapshot?: MarketSnapshot;
   jury: { plan?: Verdict; work: Verdict[] };
   fees: FeeRecord[];
   signing?: { owner: string; message: string; expiresAt: string; signedAt?: string; signature?: string; by?: "owner" | "local" };
@@ -226,9 +232,17 @@ export class JobService {
   async sign(id: string, signature: unknown): Promise<Job> {
     const job = this.get(id);
     this.assertSignable(job);
-    const owner = this.deps.owner;
-    if (!owner) throw new JobError(400, "the server has no OWNER_ADDRESS to check signatures against");
     if (typeof signature !== "string" || !/^0x[0-9a-fA-F]{130}$/.test(signature)) throw new JobError(400, "signature must be a 65-byte 0x hex string");
+    let owner = this.deps.owner;
+    if (!owner && this.deps.anySigner) {
+      try {
+        owner = await recoverMessageAddress({ message: job.signing!.message, signature: signature as `0x${string}` });
+      } catch {
+        throw new JobError(400, "the signature does not recover to an address");
+      }
+      job.signing!.owner = owner;
+    }
+    if (!owner) throw new JobError(400, "the server has no OWNER_ADDRESS to check signatures against");
     let ok = false;
     try {
       ok = await verifyMessage({ address: owner, message: job.signing!.message, signature: signature as `0x${string}` });
@@ -334,6 +348,7 @@ export class JobService {
     try {
       this.log(job, "job.created", { goal: job.goal, options: job.options, network: this.deps.network });
       const snap = await this.deps.snapshot();
+      job.snapshot = snap;
       if (job.abort.signal.aborted) return;
       // Everything the dry runs start from, so anyone can rebuild them from the trail.
       this.log(job, "snapshot", { ...recordSnapshot(snap), paths: (this.deps.paths ?? MARKET_PATHS).map((p) => p.name) });
@@ -410,6 +425,7 @@ export class JobService {
     const record: RunRecord = { startedAt: now(), steps: [], logs: [], trades: [], purchases: [] };
     job.run = record;
     const toolset = this.deps.tools({
+      snapshot: job.snapshot,
       onTrade: (t) => {
         record.trades.push(t);
         this.touch(job);
