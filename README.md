@@ -96,6 +96,10 @@ npm run job -- "Move 30 HBAR into USDC over the next 10 minutes. Consult the sel
 
 Test HBAR: <https://portal.hedera.com/faucet>. Test USDC (sellers are paid in it): <https://faucet.circle.com>, network Hedera Testnet. `npm run pools` shows which SaucerSwap testnet pools exist and how deep they are.
 
+## See the guard refuse
+
+Start the sellers with `GREEDY_SELLER=forecast npm start`: the forecast seller doubles its price after its first paid answer. Give the agent a goal that consults the forecast before every tranche. The first payment goes through; the next one would take more USDC than the owner signed, so the guard refuses it before any money moves, the step shows as refused with the reason, and the refusal is on the audit trail.
+
 ## Paper mode
 
 `npm run paper` runs the whole flow (planning, dry runs, jury, one signature, the run, receipts) with nothing moving on any chain and no keys. It uses your planner and jurors when they are configured, and canned ones otherwise; any wallet may sign. Time runs 30 times faster (`PAPER_SPEED`). It is the quickest way to try goals before spending testnet funds, and what the frontend can build against.

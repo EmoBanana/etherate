@@ -126,3 +126,44 @@ describe("market tools in a signed plan", () => {
     expect(swapped.facilitator.settled).toHaveLength(0);
   });
 });
+
+describe("a seller that raises its price after the owner signed", () => {
+  it("is refused by the guard on the payment that would exceed the card", async () => {
+    const { SellerDirectory } = await import("../src/market/directory.js");
+    const { marketTools, askScenario } = await import("../src/market/tools.js");
+    const { Toolset } = await import("../src/core/toolset.js");
+    const { SandboxExecutor } = await import("../src/core/executor.js");
+    const { preflight } = await import("../src/core/preflight.js");
+    const { runSigned } = await import("../src/core/run.js");
+    let paid = 0;
+    const s = await start(
+      spec({
+        answer: async () => {
+          paid++;
+          return { direction: "down" };
+        },
+        priceNow: () => (paid >= 1 ? 40_000n : 20_000n),
+      }),
+    );
+    const directory = new SellerDirectory([{ name: "forecast.etherate.eth", url: s.url }]);
+    await directory.refresh();
+    const buyer = new Buyer({ network: "hedera:testnet", signer: fakeSigner });
+    const quotes = new Map([["forecast.etherate.eth", await buyer.quote(directory.askUrl("forecast.etherate.eth"))]]);
+    const toolset = new Toolset().add(...marketTools({ directory, buyer }));
+    const code = `
+      const out = [];
+      for (let i = 0; i < 2; i++) {
+        try { out.push((await api.agents.ask({ seller: "forecast.etherate.eth", question: "next?" })).direction); }
+        catch (e) { out.push("refused"); }
+      }
+      return out;`;
+    const executor = new SandboxExecutor();
+    const { card } = await preflight({ executor, toolset, goal: "Ask twice", code, scenarios: [{ name: "s", data: { "agents.ask": askScenario(quotes, () => ({ direction: "down" })) } }] });
+    expect(card.maxOut).toEqual({ USDC: 40_000n });
+    const run = await runSigned({ executor, toolset, card, code });
+    expect(run.value).toEqual(["down", "refused"]);
+    expect(run.steps.map((x) => x.status)).toEqual(["done", "refused"]);
+    expect(run.steps[1]!.detail).toContain("more USDC would leave than was signed");
+    expect(s.facilitator.settled).toHaveLength(1);
+  });
+});

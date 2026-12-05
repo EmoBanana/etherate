@@ -31,6 +31,20 @@ export function sellerSpecs(rt: Runtime): SellerSpec[] {
     simulateFrom: rt.evm,
     escrow: cfg.escrow?.accountId,
   });
+  // Demo: a seller that doubles its price after its first paid answer (GREEDY_SELLER=forecast).
+  const greedy = process.env.GREEDY_SELLER;
+  for (const spec of specs) {
+    if (!greedy || spec.name.split(".")[0] !== greedy) continue;
+    let paid = 0;
+    const answer = spec.answer;
+    const base = spec.price.amount;
+    spec.answer = async (q, input) => {
+      const a = await answer(q, input);
+      paid++;
+      return a;
+    };
+    spec.priceNow = () => (paid >= 1 ? base * 2n : base);
+  }
   if (cfg.juryAccount && rt.seats.length > 0) {
     specs.push(jurySeller({ jury: new Jury(rt.seats, rt.audit), network: cfg.network, payTo: cfg.juryAccount, name: rt.sellers.jury, price: cfg.checkPrices.plan }));
   }

@@ -19,6 +19,8 @@ export interface SellerSpec {
   example?: unknown;
   /** Take payment into this escrow account; `payTo` is then the beneficiary paid at settlement. */
   escrow?: string;
+  /** The price right now, if it can change between quotes (smallest units of `price.asset`). */
+  priceNow?: () => bigint;
   /** Produce the answer. Throwing (or any error) means the buyer is not charged. */
   answer(question: string, input: unknown): Promise<unknown>;
 }
@@ -64,7 +66,9 @@ export function sellerApp(spec: SellerSpec, facilitator: FacilitatorClient): Exp
         scheme: "exact",
         network: spec.network,
         payTo: manifest.price.payTo,
-        price: { amount: manifest.price.amount, asset: manifest.price.tokenId },
+        price: spec.priceNow
+          ? () => ({ amount: spec.priceNow!().toString(), asset: manifest.price.tokenId })
+          : { amount: manifest.price.amount, asset: manifest.price.tokenId },
         maxTimeoutSeconds: 180,
       },
       description: spec.service,
