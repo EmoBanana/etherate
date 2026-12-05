@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { modelFromEnv, type ModelConfig } from "./agent/models.js";
 import type { Network } from "./core/assets.js";
@@ -23,6 +23,8 @@ export interface State {
   network?: Network;
   topicId?: string;
   sellers?: { forecast: string; volatility: string; liquidity: string };
+  /** Account that receives jury fees. */
+  jury?: string;
 }
 
 export const STATE_DIR = ".etherate";
@@ -30,6 +32,11 @@ export const STATE_DIR = ".etherate";
 export function readState(): State {
   const p = join(STATE_DIR, "state.json");
   return existsSync(p) ? (JSON.parse(readFileSync(p, "utf8")) as State) : {};
+}
+
+export function writeState(state: State): void {
+  mkdirSync(STATE_DIR, { recursive: true });
+  writeFileSync(join(STATE_DIR, "state.json"), JSON.stringify(state, null, 2) + "\n");
 }
 
 export interface Config {
@@ -40,9 +47,16 @@ export interface Config {
   facilitatorUrl: string;
   sellers: { name: string; url: string }[];
   sellerAccounts?: State["sellers"];
+  juryAccount?: string;
   planner?: ModelConfig;
+  plannerFallback?: ModelConfig;
   jurors: ModelConfig[];
+  /** USDC per verdict, paid to the jury account when a check is given. */
+  checkPrices: { plan: string; work: string };
+  swapGas?: number;
   apiPort: number;
+  /** Seller ports for the built-in demo sellers and the jury seller. */
+  sellerPorts: { forecast: number; volatility: number; liquidity: number; jury: number };
 }
 
 const DEFAULT_SELLERS = [
@@ -70,8 +84,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     facilitatorUrl: env.X402_FACILITATOR_URL || "https://api.testnet.blocky402.com",
     sellers,
     sellerAccounts: state.sellers,
+    juryAccount: env.JURY_ACCOUNT_ID || state.jury,
     planner: modelFromEnv("PLANNER_", env) ?? undefined,
+    plannerFallback: modelFromEnv("PLANNER_FALLBACK_", env) ?? undefined,
     jurors,
+    checkPrices: { plan: env.PLAN_CHECK_PRICE || "0.05", work: env.WORK_CHECK_PRICE || "0.02" },
+    swapGas: env.SWAP_GAS ? Number(env.SWAP_GAS) : undefined,
     apiPort: Number(env.PORT || 8787),
+    sellerPorts: {
+      forecast: Number(env.SELLER_1_PORT || 4101),
+      volatility: Number(env.SELLER_2_PORT || 4102),
+      liquidity: Number(env.SELLER_3_PORT || 4103),
+      jury: Number(env.JURY_PORT || 4104),
+    },
   };
 }

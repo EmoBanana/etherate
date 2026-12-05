@@ -1,0 +1,165 @@
+/**
+ * The HTTP API contract the frontend builds against. Amounts are strings of
+ * smallest units (bigint does not survive JSON); `display` is ready to show.
+ */
+
+export type JobStatus =
+  | "planning" // the agent is drafting and dry-running its program
+  | "checking" // the jury is reviewing the program
+  | "awaiting_signature" // the card is ready; the owner signs once
+  | "running" // the signed program is running for real
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export interface AmountView {
+  asset: string;
+  amount: string;
+  display: string;
+}
+
+export interface CardView {
+  /** The lines to show above the "Sign once" button, in order. */
+  lines: string[];
+  maxOut: AmountView[];
+  minIn: AmountView[];
+  recipients: { id: string; name: string; caps: AmountView[] }[];
+  scenarios: string[];
+  /** Longest the plan waits, e.g. "12 min", when it waits at all. */
+  maxDuration?: string;
+}
+
+export interface SeatView {
+  seat: string;
+  family: string;
+  model: string;
+  status: "voted" | "unavailable";
+  verdict?: "pass" | "fail" | "unsure";
+  confidence?: number;
+  reason?: string;
+  /** Hash of the sealed vote, published before any vote was revealed. */
+  commit?: string;
+  error?: string;
+}
+
+export interface VerdictView {
+  kind: "plan" | "work";
+  /** What was judged: the plan hash, or the seller and question. */
+  subject: string;
+  outcome: "pass" | "fail" | "split" | "insufficient";
+  /** One line for the card, e.g. "Jury: 3 of 3 say this matches your goal". */
+  summary: string;
+  seats: SeatView[];
+}
+
+export interface StepView {
+  at: string;
+  tool: string;
+  label: string;
+  status: "done" | "refused" | "failed";
+  txId?: string;
+  link?: string;
+  detail?: string;
+}
+
+export interface AuditView {
+  /** The Hedera Consensus Service topic, when the trail is on Hedera. */
+  topicId?: string;
+  link?: string;
+  messages: { type: string; at: string; seq?: number; link?: string; error?: string }[];
+}
+
+export interface TradeView {
+  at: string;
+  sold: AmountView;
+  bought: AmountView;
+  txId: string;
+  link: string;
+}
+
+export interface PurchaseView {
+  at: string;
+  seller: string;
+  question: string;
+  paid: AmountView;
+  txId?: string;
+  link?: string;
+  /** Measurable answers are scored against the market later; the rest can go to the jury. */
+  measurable: boolean;
+  answer: unknown;
+}
+
+export interface BenchmarkView {
+  pair: string;
+  trades: number;
+  sold: string;
+  bought: string;
+  from: string;
+  to: string;
+  agentPrice: number;
+  dcaPrice: number;
+  /** Positive: the agent's timing beat plain DCA over the same window. */
+  edgeBps: number;
+}
+
+export interface FeeView {
+  kind: "plan" | "work";
+  paid: AmountView;
+  txId?: string;
+  link?: string;
+  error?: string;
+}
+
+export interface RunView {
+  startedAt: string;
+  finishedAt?: string;
+  steps: StepView[];
+  /** Did the writes that went through guarantee the signed minimums? */
+  arrived?: boolean;
+  result?: unknown;
+  error?: string;
+  logs: string[];
+  trades: TradeView[];
+  purchases: PurchaseView[];
+  benchmark?: BenchmarkView;
+}
+
+export interface JobView {
+  id: string;
+  goal: string;
+  status: JobStatus;
+  createdAt: string;
+  updatedAt: string;
+  options: { planCheck: boolean; workCheck: boolean };
+  /** Each draft the planner wrote, and why the rejected ones were rejected. */
+  attempts: { n: number; accepted: boolean; reason?: string }[];
+  plan?: { code: string; hash: string };
+  card?: CardView;
+  jury: { plan?: VerdictView; work: VerdictView[]; fees: FeeView[] };
+  /** Present once the card is ready. `owner` is empty when the server has no OWNER_ADDRESS. */
+  signing?: { owner: string; message: string; expiresAt: string; signedAt?: string; by?: "owner" | "local" };
+  run?: RunView;
+  audit: AuditView;
+  error?: string;
+}
+
+export interface SellerView {
+  name: string;
+  url: string;
+  service: string;
+  status: "online" | "offline";
+  price?: AmountView & { payTo: string };
+  measurable?: boolean;
+  /** Mean score of scored answers (0 to 1), for measurable sellers. */
+  track?: { answers: number; scored: number; score: number | null };
+}
+
+export interface ConfigView {
+  network: string;
+  owner: string;
+  agentAccount?: string;
+  explorer: string;
+  planner?: string;
+  audit?: { topicId: string; link: string };
+  jury: { seats: { seat: string; family: string; model: string }[]; planCheckPrice?: AmountView; workCheckPrice?: AmountView; warnings: string[] };
+}
