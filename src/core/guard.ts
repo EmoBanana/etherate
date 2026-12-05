@@ -1,49 +1,48 @@
+import { formatAmount } from "./assets.js";
 import { totals } from "./card.js";
-import type { Card, Effect, PlanApi } from "./types.js";
+import type { Card, Effect } from "./types.js";
 
 export class OutsideSignedCard extends Error {}
 
 /**
- * Live-run wrapper: every write is checked against the signed card before it is
- * sent. This mirrors, off-chain, what the on-chain limits enforce.
+ * Holds a live run to the signed card. Every write is admitted here before
+ * it acts; anything that would exceed the card is refused and recorded.
+ * This mirrors, off-chain, what the on-chain limits enforce.
  */
-export function guarded(card: Card, live: PlanApi, quoteFor: (seller: string) => Promise<{ payTo: string; asset: string; amount: bigint }>): { api: PlanApi; effects: Effect[] } {
-  const effects: Effect[] = [];
-  const admit = (e: Effect) => {
-    const t = totals([...effects, e]);
-    for (const [a, v] of Object.entries(t.maxOut)) {
-      if (v > (card.maxOut[a] ?? 0n)) throw new OutsideSignedCard(`more ${a} would leave than was signed`);
+export class Guard {
+  readonly admitted: Effect[] = [];
+  readonly refused: { effect: Effect; reason: string }[] = [];
+
+  constructor(readonly card: Card) {}
+
+  admit = (e: Effect): void => {
+    const reason = this.check(e);
+    if (reason) {
+      this.refused.push({ effect: e, reason });
+      throw new OutsideSignedCard(`refused ${e.label}: ${reason}`);
     }
-    for (const [payee, m] of Object.entries(t.payees)) {
-      const allowed = card.payees[payee];
-      if (!allowed) throw new OutsideSignedCard(`${payee} is not a signed payee`);
-      for (const [a, v] of Object.entries(m)) {
-        if (v > (allowed[a] ?? 0n)) throw new OutsideSignedCard(`${payee} would be paid more ${a} than was signed`);
+    this.admitted.push(e);
+  };
+
+  private check(e: Effect): string | null {
+    const t = totals([...this.admitted, e]);
+    for (const [asset, v] of Object.entries(t.out)) {
+      const cap = this.card.maxOut[asset] ?? 0n;
+      if (v > cap) return `more ${asset} would leave than was signed (${formatAmount(asset, v)} > ${formatAmount(asset, cap)})`;
+    }
+    for (const [to, m] of Object.entries(t.recipients)) {
+      const allowed = this.card.recipients[to];
+      if (!allowed) return `${to} is not a signed recipient`;
+      for (const [asset, v] of Object.entries(m)) {
+        if (v > (allowed[asset] ?? 0n)) return `${to} would receive more ${asset} than was signed`;
       }
     }
-    effects.push(e);
-  };
-  const api: PlanApi = {
-    price: (b, q) => live.price(b, q),
-    async ask(seller, question) {
-      const q = await quoteFor(seller);
-      admit({ kind: "pay", to: q.payTo, asset: q.asset, amount: q.amount, reason: `ask ${seller}` });
-      return live.ask(seller, question);
-    },
-    async swap(a) {
-      admit({ kind: "swap", ...a });
-      return live.swap(a);
-    },
-    async pay(a) {
-      admit({ kind: "pay", ...a });
-      return live.pay(a);
-    },
-  };
-  return { api, effects };
-}
+    return null;
+  }
 
-/** After the run: did at least the signed minimum arrive? */
-export function arrived(card: Card, effects: Effect[]): boolean {
-  const t = totals(effects);
-  return Object.entries(card.minIn).every(([a, v]) => (t.minIn[a] ?? 0n) >= v);
+  /** Did the admitted writes guarantee at least the signed minimums? */
+  arrived(): boolean {
+    const t = totals(this.admitted);
+    return Object.entries(this.card.minIn).every(([a, v]) => (t.in[a] ?? 0n) >= v);
+  }
 }

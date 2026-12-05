@@ -1,6 +1,11 @@
+import { formatAmount } from "./assets.js";
 import type { Asset, Card, Effect } from "./types.js";
 
-type Totals = Pick<Card, "maxOut" | "minIn" | "payees">;
+export interface Totals {
+  out: Record<Asset, bigint>;
+  in: Record<Asset, bigint>;
+  recipients: Record<string, Record<Asset, bigint>>;
+}
 
 const add = (m: Record<string, bigint>, k: string, v: bigint) => {
   m[k] = (m[k] ?? 0n) + v;
@@ -8,14 +13,16 @@ const add = (m: Record<string, bigint>, k: string, v: bigint) => {
 
 /** Net outcome of one run's effects. */
 export function totals(effects: Effect[]): Totals {
-  const t: Totals = { maxOut: {}, minIn: {}, payees: {} };
+  const t: Totals = { out: {}, in: {}, recipients: {} };
   for (const e of effects) {
-    if (e.kind === "swap") {
-      add(t.maxOut, e.sell, e.sellAmount);
-      add(t.minIn, e.buy, e.minBuyAmount);
-    } else {
-      add(t.maxOut, e.asset, e.amount);
-      add((t.payees[e.to] ??= {}), e.asset, e.amount);
+    for (const o of e.out) {
+      if (o.amount < 0n) throw new Error(`${e.tool} declared a negative amount`);
+      add(t.out, o.asset, o.amount);
+      add((t.recipients[o.to] ??= {}), o.asset, o.amount);
+    }
+    for (const i of e.in) {
+      if (i.amount < 0n) throw new Error(`${e.tool} declared a negative amount`);
+      add(t.in, i.asset, i.amount);
     }
   }
   return t;
@@ -26,33 +33,42 @@ const maxInto = (into: Record<Asset, bigint>, from: Record<Asset, bigint>) => {
 };
 
 /**
- * Worst case across scenarios: the most that could leave, the most each payee
- * could get, and the least that is guaranteed to arrive.
+ * Worst case across dry runs: the most that could leave, the most each
+ * recipient could get, and the least that is guaranteed to arrive.
  */
-export function worstCase(goal: string, planHash: string, runs: Effect[][]): Card {
+export function worstCase(goal: string, planHash: string, runs: { scenario: string; effects: Effect[] }[]): Card {
   if (runs.length === 0) throw new Error("need at least one dry run");
-  const all = runs.map(totals);
-  const card: Card = { goal, planHash, maxOut: {}, minIn: {}, payees: {} };
+  const all = runs.map((r) => totals(r.effects));
+  const card: Card = { goal, planHash, maxOut: {}, minIn: {}, recipients: {}, scenarios: runs.map((r) => r.scenario) };
   for (const t of all) {
-    maxInto(card.maxOut, t.maxOut);
-    for (const [payee, m] of Object.entries(t.payees)) maxInto((card.payees[payee] ??= {}), m);
+    maxInto(card.maxOut, t.out);
+    for (const [to, m] of Object.entries(t.recipients)) maxInto((card.recipients[to] ??= {}), m);
   }
-  const inAssets = new Set(all.flatMap((t) => Object.keys(t.minIn)));
+  const inAssets = new Set(all.flatMap((t) => Object.keys(t.in)));
   for (const a of inAssets) {
-    card.minIn[a] = all.map((t) => t.minIn[a] ?? 0n).reduce((x, y) => (y < x ? y : x));
+    card.minIn[a] = all.map((t) => t.in[a] ?? 0n).reduce((x, y) => (y < x ? y : x));
   }
   return card;
 }
 
-/** The few lines the owner actually reads. */
-export function renderCard(card: Card, fmt: (asset: Asset, amount: bigint) => string): string {
-  const list = (m: Record<Asset, bigint>) =>
-    Object.entries(m).sort(([a], [b]) => a.localeCompare(b)).map(([a, v]) => fmt(a, v)).join(", ") || "nothing";
-  const payees = Object.keys(card.payees);
+const list = (m: Record<Asset, bigint>) =>
+  Object.entries(m)
+    .filter(([, v]) => v > 0n)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([a, v]) => formatAmount(a, v))
+    .join(", ") || "nothing";
+
+/** The lines the owner actually reads before signing. */
+export function cardLines(card: Card, name: (recipient: string) => string = (r) => r): string[] {
+  const recipients = Object.keys(card.recipients).sort().map(name);
   return [
     `Goal: ${card.goal}`,
     `At most leaves: ${list(card.maxOut)}`,
     `At least arrives: ${list(card.minIn)}`,
-    `Paid only to: ${payees.length ? payees.join(", ") : "nobody"}`,
-  ].join("\n");
+    `Paid only to: ${recipients.length ? recipients.join(", ") : "nobody"}`,
+  ];
+}
+
+export function renderCard(card: Card, name?: (recipient: string) => string): string {
+  return cardLines(card, name).join("\n");
 }

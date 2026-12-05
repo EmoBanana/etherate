@@ -1,75 +1,94 @@
 import type { Executor } from "../core/executor.js";
-import { preflight } from "../core/preflight.js";
-import type { Scenario } from "../core/recorder.js";
-import type { Card } from "../core/types.js";
+import { preflight, type Preflight } from "../core/preflight.js";
+import type { Toolset } from "../core/toolset.js";
+import type { Scenario } from "../core/types.js";
+import type { ChatMessage, ChatModel } from "./models.js";
 
-/** Any chat model behind an OpenAI-style endpoint (Ollama, Gemini API, ...). */
-export type ChatModel = (messages: { role: "system" | "user" | "assistant"; content: string }[]) => Promise<string>;
+export function plannerPrompt(toolset: Toolset): string {
+  return `You are the planner for Etherate. You write ONE program that carries out the owner's goal using only the functions on \`api\`.
 
-export function openAiCompatible(opts: { baseUrl: string; model: string; apiKey?: string }): ChatModel {
-  return async (messages) => {
-    const res = await fetch(`${opts.baseUrl.replace(/\/$/, "")}/chat/completions`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...(opts.apiKey ? { authorization: `Bearer ${opts.apiKey}` } : {}) },
-      body: JSON.stringify({ model: opts.model, messages, temperature: 0.2 }),
-    });
-    if (!res.ok) throw new Error(`planner model returned ${res.status}`);
-    const body = (await res.json()) as { choices: { message: { content: string } }[] };
-    return body.choices[0]?.message.content ?? "";
-  };
+The program is the body of an async function. It is first dry-run against several possible situations, the owner signs its worst case, and then the same program runs for real. So:
+- Decide inside the program from what the functions return. Never assume prices or answers.
+- Amounts are bigint in the asset's smallest unit. Use BigInt arithmetic; go through BigInt(Math.floor(x)) only when converting from a number.
+- Do only what the goal asks. Every write shows up on the owner's card, and anything the goal does not need will be rejected.
+- Use only \`api\` and \`console.log\`. There is no fetch, require, process, timers or other globals.
+- Return a short plain object that says what you did.
+
+Functions:
+\`\`\`ts
+${toolset.declarations()}
+\`\`\`
+
+Reply with one \`\`\`js code block and nothing else.`;
 }
 
-const SYSTEM = `You write one JavaScript program that carries out the owner's goal.
-The only thing in scope is \`api\`:
-  api.price(base, quote): Promise<number>
-  api.ask(sellerName, question): Promise<object>   // paid; costs the seller's quoted fee
-  api.swap({ venue, sell, sellAmount, buy, minBuyAmount }): Promise<void>   // amounts are BigInt, smallest units
-  api.pay({ to, asset, amount, reason }): Promise<void>
-Rules: use await. Amounts are BigInt. Always set minBuyAmount from the current price.
-No imports, no fetch, no other globals. Reply with one \`\`\`js code block and nothing else.`;
-
 export function extractCode(reply: string): string {
-  const m = reply.match(/```(?:js|javascript|ts|typescript)?\s*\n([\s\S]*?)```/);
+  const m = reply.match(/```(?:js|javascript|ts|typescript)?[ \t]*\n([\s\S]*?)```/);
   return (m?.[1] ?? reply).trim();
+}
+
+export interface Attempt {
+  n: number;
+  code: string;
+  accepted: boolean;
+  /** Why the attempt was rejected, in words the model and the owner can read. */
+  reason?: string;
 }
 
 export interface Draft {
   code: string;
-  card: Card;
-  attempts: number;
+  preflight: Preflight;
+  attempts: Attempt[];
 }
 
 /**
  * Ask the model for a plan, dry-run it, and feed any failure back until the
- * plan runs in every scenario and passes the owner's check.
+ * plan runs in every scenario and passes the check.
  */
 export async function draftPlan(args: {
   model: ChatModel;
   executor: Executor;
+  toolset: Toolset;
   goal: string;
-  context: string; // sellers available, assets and their units
   scenarios: Scenario[];
-  check?: (card: Card) => string | null; // return a complaint, or null if acceptable
+  /** Extra facts for the planner, e.g. which sellers exist and what they charge. */
+  context?: string;
+  /** Return a complaint about the dry run, or null if it is acceptable. */
+  check?: (p: Preflight) => string | null;
   maxAttempts?: number;
+  onAttempt?: (a: Attempt) => void;
 }): Promise<Draft> {
-  const messages: Parameters<ChatModel>[0] = [
-    { role: "system", content: SYSTEM },
-    { role: "user", content: `Goal: ${args.goal}\n\n${args.context}` },
+  const messages: ChatMessage[] = [
+    { role: "system", content: plannerPrompt(args.toolset) },
+    { role: "user", content: `Goal: ${args.goal}${args.context ? `\n\n${args.context}` : ""}` },
   ];
   const max = args.maxAttempts ?? 5;
-  let last = "no attempt made";
-  for (let attempt = 1; attempt <= max; attempt++) {
+  const attempts: Attempt[] = [];
+  for (let n = 1; n <= max; n++) {
     const reply = await args.model(messages);
     const code = extractCode(reply);
+    let reason: string;
     try {
-      const card = await preflight(args.executor, args.goal, code, args.scenarios);
-      const complaint = args.check?.(card) ?? null;
-      if (!complaint) return { code, card, attempts: attempt };
-      last = complaint;
+      const p = await preflight({ executor: args.executor, toolset: args.toolset, goal: args.goal, code, scenarios: args.scenarios });
+      const complaint = args.check?.(p) ?? null;
+      if (!complaint) {
+        const ok: Attempt = { n, code, accepted: true };
+        attempts.push(ok);
+        args.onAttempt?.(ok);
+        return { code, preflight: p, attempts };
+      }
+      reason = complaint;
     } catch (err) {
-      last = (err as Error).message;
+      reason = err instanceof Error ? err.message : String(err);
     }
-    messages.push({ role: "assistant", content: reply }, { role: "user", content: `That plan was rejected: ${last}\nFix it and reply with the full program again.` });
+    const bad: Attempt = { n, code, accepted: false, reason };
+    attempts.push(bad);
+    args.onAttempt?.(bad);
+    messages.push(
+      { role: "assistant", content: reply },
+      { role: "user", content: `That plan was rejected: ${reason}\nFix it and reply with the whole program again.` },
+    );
   }
+  const last = attempts[attempts.length - 1]?.reason ?? "no attempt made";
   throw new Error(`no acceptable plan after ${max} attempts: ${last}`);
 }
