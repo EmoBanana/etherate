@@ -13,6 +13,7 @@
     "settle": "tsx scripts/settle.ts",
     "verify": "tsx scripts/verify.ts",
     "ens": "tsx scripts/ens.ts",
+    "blox": "tsx scripts/blox.ts",
     "sellers": "tsx scripts/sellers.ts",
     "api": "tsx scripts/api.ts",
     "typecheck": "tsc --noEmit",
@@ -25,6 +26,8 @@
     "vitest": "^2.1.0"
   },
   "dependencies": {
+    "@bloxchain/contracts": "2.0.0",
+    "@bloxchain/sdk": "2.0.2",
     "@hiero-ledger/sdk": "2.90.1",
     "@x402/core": "~2.33.0",
     "@x402/express": "~2.33.0",

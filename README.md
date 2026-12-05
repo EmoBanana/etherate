@@ -55,6 +55,17 @@ With `ENS_DIRECTORY` set (for example `etherate.eth` on Sepolia), the seller dir
 
 `npm run ens` shows what each name should say and what it says now; `npm run ens -- --write` sets the records with the owner's Sepolia key (or set them by hand in the ENS app). With `PUBLIC_URL` set, the API serves every seller under `/sellers/<name>`, so one public URL reaches the whole market.
 
+## Treasury on Bloxchain
+
+Etherate's treasury is a Bloxchain governed account (a `BasicAccount` from the official `BasicFactory`, `@bloxchain/sdk` 2.0.2 and `@bloxchain/contracts` 2.0.0) on Base Sepolia. Its policy mirrors the card on-chain: payouts are `transfer` on one token, the owner signs each one, and the agent can only execute what the owner signed.
+
+```bash
+npm run blox -- provision   # mint the account, whitelist the token, grant the owner and agent roles
+npm run blox -- demo        # one allowed payout, two refused: the agent alone, and a token outside the policy
+```
+
+Every outcome, allowed or refused, is a transaction on Base Sepolia, and each one is also written to the Hedera audit topic. Integration notes are in [FEEDBACK.md](FEEDBACK.md).
+
 ## Run it (macOS)
 
 Needs Node 20+, and Ollama for local models.

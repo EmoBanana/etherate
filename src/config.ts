@@ -29,6 +29,8 @@ export interface State {
   escrow?: string;
   /** Receives Etherate's cut at settlement. */
   treasury?: string;
+  /** The Bloxchain governed treasury on an EVM testnet. */
+  blox?: { chain: string; account: string };
 }
 
 /** Keys for the accounts `npm run setup` created. Kept out of git. */
