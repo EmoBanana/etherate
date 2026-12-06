@@ -1,10 +1,12 @@
 import { Link, Route, Routes } from "react-router";
 import { Layout } from "./components/Layout";
+import { NewJob } from "./pages/NewJob";
 
 export function App() {
   return (
     <Layout>
       <Routes>
+        <Route path="/" element={<NewJob />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Layout>
