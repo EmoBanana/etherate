@@ -81,7 +81,14 @@ export function settlementView(s: Settlement, network: Network): SettlementView 
 export function jobView(job: Job, ctx: { network: Network; name: (id: string) => string; settlement?: Settlement }): JobView {
   const run = job.run;
   const trades: TradeView[] =
-    run?.trades.map((t) => ({ at: t.at, sold: amountView(t.sell, t.sold), bought: amountView(t.buy, t.bought), txId: t.txId, link: hashscan(ctx.network, "transaction", t.txId) })) ?? [];
+    run?.trades.map((t) => ({
+      at: t.at,
+      sold: amountView(t.sell, t.sold),
+      bought: amountView(t.buy, t.bought),
+      txId: t.txId,
+      // Paper trades never reached a chain, so there is nothing to link to.
+      link: t.txId.startsWith("paper-") ? "" : hashscan(ctx.network, "transaction", t.txId),
+    })) ?? [];
   const purchases: PurchaseView[] =
     run?.purchases.map((p) => {
       const tx = p.settlement?.transaction || undefined;

@@ -74,6 +74,7 @@ export interface TradeView {
   sold: AmountView;
   bought: AmountView;
   txId: string;
+  /** HashScan; empty in paper mode, where nothing reached a chain. */
   link: string;
 }
 
