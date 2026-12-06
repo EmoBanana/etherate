@@ -6,6 +6,7 @@ import type { PayoutView, TreasuryView } from "../api/types";
 import { CrossIcon, ShieldIcon, TickIcon } from "../components/Icons";
 import { Ago, ExternalLink, Loading, Problem, Section, Tag } from "../components/ui";
 import { cx, shortAddr } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
 import { signPayout } from "../wallet/signPayout";
 import { useWallet, walletMessage } from "../wallet/useWallet";
 
@@ -25,6 +26,7 @@ type Step = { state: "idle" | "wallet" | "sending" | "done" | "error"; payout?: 
  * anything else. Test the rule from here: every result is a real transaction.
  */
 export function Treasury() {
+  useTitle("Treasury");
   const { data: t, error, isPending } = useTreasury();
   return (
     <div className="mx-auto max-w-3xl space-y-10">

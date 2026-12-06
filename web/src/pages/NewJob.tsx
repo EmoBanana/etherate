@@ -6,11 +6,13 @@ import { useConfig } from "../api/hooks";
 import type { AmountView } from "../api/types";
 import { BlankSeal, Mandate, PendingLines } from "../components/Mandate";
 import { Problem } from "../components/ui";
+import { useTitle } from "../lib/useTitle";
 
 const PLACEHOLDER = "Move up to 100 HBAR into USDC this week, buying only when the forecast is down.";
 const MAX = 500;
 
 export function NewJob() {
+  useTitle("New job");
   const { data: config } = useConfig();
   const navigate = useNavigate();
   const queryClient = useQueryClient();

@@ -1,8 +1,9 @@
 import { Link, useLocation, useParams } from "react-router";
 import { useConfig, useJobStream } from "../api/hooks";
 import type { JobView } from "../api/types";
-import { Ago, Loading, Problem, StatusBadge } from "../components/ui";
+import { Ago, Loading, Problem, StatusBadge, statusLabel } from "../components/ui";
 import { cx } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
 import { CardScreen } from "./job/CardScreen";
 import { Done } from "./job/Done";
 import { Planning } from "./job/Planning";
@@ -19,6 +20,8 @@ function Job({ id }: { id: string }) {
   const initial = (location.state as { job?: JobView } | null)?.job;
   const { job, error, setJob } = useJobStream(id, initial);
   const { data: config } = useConfig();
+  // The tab says where the job stands, so a background tab shows when the card is ready.
+  useTitle(job ? `${statusLabel(job.status)}: ${job.goal.length > 48 ? `${job.goal.slice(0, 47).trimEnd()}…` : job.goal}` : "Job");
 
   if (!job) {
     if (error) {

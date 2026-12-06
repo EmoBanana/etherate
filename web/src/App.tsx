@@ -1,5 +1,6 @@
 import { Link, Route, Routes } from "react-router";
 import { Layout } from "./components/Layout";
+import { useTitle } from "./lib/useTitle";
 import { Dashboard } from "./pages/Dashboard";
 import { JobPage } from "./pages/JobPage";
 import { Jobs } from "./pages/Jobs";
@@ -26,6 +27,7 @@ export function App() {
 }
 
 function NotFound() {
+  useTitle("Not found");
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-h1">Nothing here</h1>

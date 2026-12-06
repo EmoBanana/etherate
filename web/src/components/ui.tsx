@@ -44,6 +44,8 @@ const STATUS: Record<JobStatus, { label: string; className: string; live?: boole
   cancelled: { label: "Cancelled", className: "border-mute/50 text-mute" },
 };
 
+export const statusLabel = (status: JobStatus) => STATUS[status].label;
+
 export function StatusBadge({ status }: { status: JobStatus }) {
   const s = STATUS[status];
   return (

@@ -3,8 +3,10 @@ import { useStats } from "../api/hooks";
 import type { AmountView } from "../api/types";
 import { Loading, Problem } from "../components/ui";
 import { displays } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
 
 export function Dashboard() {
+  useTitle("Dashboard");
   const { data: stats, error, isPending } = useStats();
 
   return (

@@ -3,10 +3,12 @@ import type { SellerView } from "../api/types";
 import { AlertIcon, ChevronIcon, TickIcon } from "../components/Icons";
 import { ExternalLink, Loading, Problem, Tag } from "../components/ui";
 import { cx } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
 
 const ENS_APP = "https://sepolia.app.ens.domains";
 
 export function Sellers() {
+  useTitle("Sellers");
   const { data: sellers, error, isPending } = useSellers();
   const { data: config } = useConfig();
 

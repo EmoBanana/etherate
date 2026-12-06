@@ -2,8 +2,10 @@ import { Link } from "react-router";
 import { useJobs } from "../api/hooks";
 import { Seal } from "../components/Seal";
 import { Ago, Loading, Problem, StatusBadge } from "../components/ui";
+import { useTitle } from "../lib/useTitle";
 
 export function Jobs() {
+  useTitle("Jobs");
   const { data: jobs, error, isPending } = useJobs();
 
   return (

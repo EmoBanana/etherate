@@ -6,9 +6,11 @@ import { AlertIcon, TickIcon } from "../components/Icons";
 import { ExternalLink, Loading, Problem, Section } from "../components/ui";
 import { API_ORIGIN, API_TOKEN } from "../lib/env";
 import { clock } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
 
 /** For the person running the server: how it is set up, and any setup warnings. */
 export function Status() {
+  useTitle("Status");
   const { data: config, error, isPending } = useConfig();
   const health = useQuery({ queryKey: ["health"], queryFn: api.health, refetchInterval: 10_000, retry: false });
 
