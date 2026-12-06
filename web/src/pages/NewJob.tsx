@@ -5,6 +5,7 @@ import { ApiError, api, errorText } from "../api/client";
 import { useConfig } from "../api/hooks";
 import type { AmountView } from "../api/types";
 import { BlankSeal, Mandate, PendingLines } from "../components/Mandate";
+import { Orbit } from "../components/Orbit";
 import { Problem } from "../components/ui";
 import { useTitle } from "../lib/useTitle";
 
@@ -57,14 +58,19 @@ export function NewJob() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 id="goal-label" className="text-h1 tracking-tight">
-        What should your agent do?
-      </h1>
-      <p className="mt-3 max-w-[60ch] text-line text-ink-2">
-        It writes the whole job as one program and tests it in simulated markets. You read the worst case on one card, and sign once.
-      </p>
+      <div className="flex items-center justify-between gap-8">
+        <div>
+          <h1 id="goal-label" className="text-h1 sm:text-[3rem] sm:leading-[1.04]">
+            What should your agent do?
+          </h1>
+          <p className="mt-4 max-w-[52ch] text-line text-ink-2">
+            It writes the whole job as one program and tests it in simulated markets. You read the worst case on one card, and sign once.
+          </p>
+        </div>
+        <Orbit size={168} className="hidden shrink-0 md:block" />
+      </div>
 
-      <form onSubmit={submit} className="mt-8">
+      <form onSubmit={submit} className="mt-10">
         <Mandate seal={<BlankSeal />} label="New job">
           <p className="text-line font-bold">Goal</p>
           <p id="goal-hint" className="mt-1 max-w-[44ch] text-small text-ink-2">

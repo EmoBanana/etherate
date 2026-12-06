@@ -1,24 +1,35 @@
 @import "tailwindcss";
 
 /*
- * Etherate: one ink on a cool desk. Colour is reserved for meaning:
- * seal green for sealed, passed and arrived; stamp red for refused and
- * rejected; amber for a split jury.
+ * Etherate, in ETHGlobal's colours: the navy of its diamond for ink, on a cool
+ * white desk. Its four rings carry meaning and nothing else: green for sealed,
+ * passed and arrived; coral for refused and rejected; gold for waiting and a
+ * split jury; blue for links and what is active. The ring tones decorate; the
+ * deeper text tones read at 4.5:1 or better on white.
  */
 @theme {
-  --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, "SFMono-Regular", monospace;
 
-  --color-desk: #e5e9e8;
-  --color-desk-2: #d9dfde;
-  --color-paper: #fafbf8;
-  --color-ink: #183553;
-  --color-ink-2: #4a6076;
-  --color-rule: #c5cfd3;
-  --color-seal: #1f6e62;
-  --color-stop: #b3261e;
-  --color-caution: #8f5500;
-  --color-mute: #57646d;
+  --color-desk: #f4f5fa;
+  --color-desk-2: #e9ebf4;
+  --color-paper: #ffffff;
+  --color-ink: #1d2152;
+  --color-ink-2: #545a80;
+  --color-rule: #dcdfec;
+  --color-seal: #24804f;
+  --color-stop: #c8334d;
+  --color-caution: #9a6300;
+  --color-mute: #646a8a;
+  --color-sky: #3f5fd6;
+
+  --color-ring-green: #5bb57a;
+  --color-ring-gold: #f2bf4b;
+  --color-ring-coral: #ee6a7b;
+  --color-ring-blue: #5a79e6;
+
+  --radius: 0.5rem;
+  --radius-md: 0.625rem;
 
   --text-micro: 0.78125rem;
   --text-micro--line-height: 1.45;
@@ -30,10 +41,10 @@
   --text-line--line-height: 1.45;
   --text-h3: 1.3125rem;
   --text-h3--line-height: 1.3;
-  --text-h2: 1.625rem;
-  --text-h2--line-height: 1.25;
-  --text-h1: 2.125rem;
-  --text-h1--line-height: 1.15;
+  --text-h2: 1.75rem;
+  --text-h2--line-height: 1.2;
+  --text-h1: 2.5rem;
+  --text-h1--line-height: 1.08;
   --text-figure: 3rem;
   --text-figure--line-height: 1;
 }
@@ -60,8 +71,12 @@
   h2,
   h3 {
     font-weight: 700;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.022em;
     text-wrap: balance;
+  }
+  h1 {
+    font-weight: 800;
+    letter-spacing: -0.03em;
   }
   p {
     text-wrap: pretty;
@@ -75,10 +90,10 @@
     font-family: var(--font-mono);
   }
   ::selection {
-    background: color-mix(in oklab, var(--color-seal) 28%, transparent);
+    background: color-mix(in oklab, var(--color-ring-blue) 26%, transparent);
   }
   :focus-visible {
-    outline: 2px solid var(--color-ink);
+    outline: 2px solid var(--color-sky);
     outline-offset: 2px;
     border-radius: 3px;
   }
@@ -99,10 +114,10 @@
     position: relative;
     background: var(--color-paper);
     border: 1px solid var(--color-rule);
-    border-radius: 6px;
+    border-radius: 18px;
     box-shadow:
-      0 1px 0 rgb(24 53 83 / 0.06),
-      0 22px 44px -28px rgb(24 53 83 / 0.5);
+      0 1px 2px rgb(29 33 82 / 0.06),
+      0 28px 56px -32px rgb(29 33 82 / 0.38);
   }
   .mandate-seal {
     float: right;
@@ -160,17 +175,19 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border-radius: 6px;
-    font-weight: 700;
-    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+    border-radius: 999px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
   }
   .btn-primary {
     background: var(--color-ink);
     color: var(--color-paper);
-    padding: 0.7rem 1.4rem;
+    padding: 0.7rem 1.5rem;
+    box-shadow: 0 1px 2px rgb(29 33 82 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.08);
   }
   .btn-primary:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--color-ink) 86%, black);
+    background: color-mix(in oklab, var(--color-ink) 88%, var(--color-ring-blue));
   }
   .btn-primary:disabled {
     background: color-mix(in oklab, var(--color-ink) 35%, var(--color-desk));
@@ -183,8 +200,8 @@
     background: transparent;
   }
   .btn-quiet:hover:not(:disabled) {
-    border-color: var(--color-ink-2);
-    background: color-mix(in oklab, var(--color-paper) 60%, transparent);
+    border-color: color-mix(in oklab, var(--color-ink-2) 55%, var(--color-rule));
+    background: var(--color-paper);
   }
   .btn-quiet:disabled {
     color: var(--color-mute);
@@ -225,7 +242,7 @@
     line-height: 1.6;
     background: color-mix(in oklab, var(--color-desk) 55%, var(--color-paper));
     border: 1px solid var(--color-rule);
-    border-radius: 5px;
+    border-radius: 12px;
     padding: 0.9rem 1rem;
     overflow-x: auto;
     white-space: pre;
@@ -349,5 +366,46 @@
   .pulse,
   .struck::after {
     animation: none;
+  }
+}
+
+@layer components {
+  /* ETHGlobal's four rings as a band along the top of every page. */
+  .brand-stripe {
+    height: 3px;
+    background: linear-gradient(
+      90deg,
+      var(--color-ring-green) 0 25%,
+      var(--color-ring-gold) 25% 50%,
+      var(--color-ring-coral) 50% 75%,
+      var(--color-ring-blue) 75% 100%
+    );
+  }
+
+  /* The orbit around the mark on the new job page: drawn once, then still. */
+  .orbit-arc {
+    stroke-dasharray: 84 16;
+    stroke-dashoffset: -8;
+    animation: orbit-draw 1100ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .orbit-arc:nth-of-type(2) {
+    animation-delay: 140ms;
+  }
+  .orbit-arc:nth-of-type(3) {
+    animation-delay: 280ms;
+  }
+  .orbit-arc:nth-of-type(4) {
+    animation-delay: 420ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .orbit-arc {
+      animation: none;
+    }
+  }
+}
+
+@keyframes orbit-draw {
+  from {
+    stroke-dashoffset: 92;
   }
 }

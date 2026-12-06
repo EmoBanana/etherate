@@ -1,4 +1,4 @@
-import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/schibsted-grotesk";
 import "@fontsource-variable/atkinson-hyperlegible-mono";
 import "./index.css";
 

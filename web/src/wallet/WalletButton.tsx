@@ -57,7 +57,7 @@ export function WalletButton() {
       ) : (
         <button
           type="button"
-          className="btn btn-quiet py-1.5! text-small"
+          className="btn btn-primary px-4! py-1.5! text-small"
           disabled={busy}
           aria-expanded={choices.length > 1 ? open : undefined}
           onClick={() => (choices.length > 1 ? setOpen((o) => !o) : void connect())}
