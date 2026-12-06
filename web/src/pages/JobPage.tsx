@@ -5,6 +5,7 @@ import { Ago, Loading, Problem, StatusBadge } from "../components/ui";
 import { cx } from "../lib/format";
 import { CardScreen } from "./job/CardScreen";
 import { Planning } from "./job/Planning";
+import { Running } from "./job/Running";
 
 /** Keyed by id, so "Plan again" starts the next job's page fresh instead of showing the last one. */
 export function JobPage() {
@@ -59,6 +60,8 @@ function Job({ id }: { id: string }) {
         <Planning job={job} config={config} onJob={setJob} />
       ) : job.status === "awaiting_signature" ? (
         <CardScreen key={job.plan?.hash} job={job} onJob={setJob} />
+      ) : job.status === "running" ? (
+        <Running job={job} onJob={setJob} />
       ) : null}
     </div>
   );
