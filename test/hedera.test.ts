@@ -92,12 +92,20 @@ describe("simulated worlds", () => {
     const crash = simulatedQuote(snap, MARKET_PATHS.find((p) => p.name === "crash")!);
     const q = { sell: "HBAR", buy: "USDC", sellAmount: 10n * 10n ** 8n };
     expect(steady(q, { now: snap.at, elapsedMs: 0 }).buyAmount).toBe(1_990_000n);
-    // Between live sizes the rate is interpolated: 55 HBAR sits between 10 and 100.
+    // Between live sizes the output is interpolated: 55 HBAR sits between 10 and 100.
     const mid = steady({ ...q, sellAmount: 55n * 10n ** 8n }, { now: snap.at, elapsedMs: 0 }).buyAmount;
     expect(mid > 10_700_000n && mid < 10_900_000n).toBe(true);
     // 15% lower after the crash, rounded down.
     const after = crash(q, { now: snap.at + 600_000, elapsedMs: 600_000 }).buyAmount;
     expect(after >= 1_691_499n && after <= 1_691_500n).toBe(true);
+  });
+
+  it("does not overstate a thin pool whose output flattens out", () => {
+    // Testnet SaucerSwap: 10 HBAR and 100 HBAR both fetch about 0.27 USDC.
+    const snap = snapshot({ venue: [{ sell: "HBAR", buy: "USDC", fee: 1500, points: [{ sellAmount: 10n * 10n ** 8n, buyAmount: 267_770n }, { sellAmount: 100n * 10n ** 8n, buyAmount: 270_000n }] }] });
+    const steady = simulatedQuote(snap, MARKET_PATHS[0]!);
+    const out = steady({ sell: "HBAR", buy: "USDC", sellAmount: 15n * 10n ** 8n }, { now: snap.at, elapsedMs: 0 }).buyAmount;
+    expect(out >= 267_000n && out <= 268_500n).toBe(true);
   });
 
   it("simulates the demo sellers from each world's candles, and misleads in one", async () => {

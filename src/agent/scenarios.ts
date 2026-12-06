@@ -70,8 +70,11 @@ function rateAt(curve: VenueCurve, amount: bigint): number {
     const a = pts[i - 1]!;
     const b = pts[i]!;
     if (amount <= b.sellAmount) {
+      // Interpolate what comes out, not the rate: in a thin pool the output flattens out
+      // (10 and 100 HBAR can both fetch about the same USDC), and a line between the rates would overstate it.
       const w = Number(amount - a.sellAmount) / Number(b.sellAmount - a.sellAmount);
-      return r(a) + (r(b) - r(a)) * w;
+      const out = Number(a.buyAmount) + (Number(b.buyAmount) - Number(a.buyAmount)) * w;
+      return out / Number(amount);
     }
   }
   // Past the largest live size: keep worsening at the last slope, floored at a tenth of the best rate.

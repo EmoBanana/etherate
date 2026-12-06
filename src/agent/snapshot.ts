@@ -26,7 +26,7 @@ export interface SnapshotDeps {
 }
 
 const SIZES: Record<string, string[]> = {
-  "HBAR>USDC": ["10", "100", "1000"],
+  "HBAR>USDC": ["10", "30", "100", "1000"],
   "USDC>HBAR": ["1", "10", "100"],
 };
 
