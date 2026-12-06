@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, type KeyboardEvent, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, errorText } from "../api/client";
 import { useConfig } from "../api/hooks";
@@ -11,6 +11,13 @@ import { useTitle } from "../lib/useTitle";
 const PLACEHOLDER = "Move up to 100 HBAR into USDC this week, buying only when the forecast is down.";
 const MAX = 500;
 
+/** Goals the planner handles well, to start from in a demo instead of typing. */
+const EXAMPLES = [
+  { label: "20 HBAR over ten minutes", goal: "Move 20 HBAR into USDC over ten minutes. Consult the sellers first." },
+  { label: "10 HBAR right now", goal: "Swap 10 HBAR into USDC now." },
+  { label: "Up to 100 HBAR, only when the forecast is down", goal: PLACEHOLDER },
+];
+
 export function NewJob() {
   useTitle("New job");
   const { data: config } = useConfig();
@@ -21,6 +28,7 @@ export function NewJob() {
   const [workCheck, setWorkCheck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const box = useRef<HTMLTextAreaElement>(null);
 
   const ready = goal.trim().length > 0 && !busy;
 
@@ -60,6 +68,7 @@ export function NewJob() {
             Say how much, which assets, and any condition or deadline. Your agent works out the steps.
           </p>
           <textarea
+            ref={box}
             id="goal"
             aria-labelledby="goal-label"
             aria-describedby="goal-hint"
@@ -72,9 +81,27 @@ export function NewJob() {
             autoFocus
             className="clear-both mt-4 block w-full resize-y rounded-md border border-rule bg-white/70 px-3.5 py-3 text-[1.25rem] leading-snug font-bold text-ink placeholder:font-normal placeholder:text-ink-2/55 focus:border-ink focus:outline-none"
           />
-          <p className="mt-1 h-5 text-right text-micro text-ink-2" aria-live="polite">
-            {goal.length > MAX - 100 ? `${goal.length} of ${MAX} characters` : ""}
-          </p>
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-small">
+              <span className="text-ink-2">Or start from</span>
+              {EXAMPLES.map((ex) => (
+                <button
+                  key={ex.label}
+                  type="button"
+                  className="link text-ink"
+                  onClick={() => {
+                    setGoal(ex.goal);
+                    box.current?.focus();
+                  }}
+                >
+                  {ex.label}
+                </button>
+              ))}
+            </p>
+            <p className="text-micro text-ink-2" aria-live="polite">
+              {goal.length > MAX - 100 ? `${goal.length} of ${MAX} characters` : ""}
+            </p>
+          </div>
           <PendingLines />
           <p className="mt-2 text-micro text-ink-2">Your agent fills these in from its worst case across every simulated market.</p>
 
