@@ -139,20 +139,25 @@ describe("HTTP API", () => {
 });
 
 describe("HTTP API with a token", () => {
-  it("needs the token to start or cancel a job, but not to read or sign", async () => {
+  it("needs the token to start or cancel a job through a tunnel, but not to read or sign", async () => {
     const h2 = jobHarness();
     const rt2 = { ...rt, jobs: h2.svc } as unknown as Runtime;
     const server = apiApp(rt2, { token: "s3cret" }).listen(0);
     await new Promise((r) => server.once("listening", r));
     const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const tunnel = { "content-type": "application/json", "x-forwarded-for": "203.0.113.7" };
     try {
-      const denied = await fetch(`${url}/jobs`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ goal: "Swap 100 HBAR into USDC now" }) });
+      const denied = await fetch(`${url}/jobs`, { method: "POST", headers: tunnel, body: JSON.stringify({ goal: "Swap 100 HBAR into USDC now" }) });
       expect(denied.status).toBe(401);
-      const ok = await fetch(`${url}/jobs`, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer s3cret" }, body: JSON.stringify({ goal: "Swap 100 HBAR into USDC now" }) });
+      expect(((await denied.json()) as { error: string }).error).toContain("API token");
+      const ok = await fetch(`${url}/jobs`, { method: "POST", headers: { ...tunnel, authorization: "Bearer s3cret" }, body: JSON.stringify({ goal: "Swap 100 HBAR into USDC now" }) });
       expect(ok.status).toBe(202);
       const id = ((await ok.json()) as JobView).id;
-      expect((await fetch(`${url}/jobs/${id}`)).status).toBe(200);
-      expect((await fetch(`${url}/jobs/${id}/cancel`, { method: "POST" })).status).toBe(401);
+      expect((await fetch(`${url}/jobs/${id}`, { headers: tunnel })).status).toBe(200);
+      expect((await fetch(`${url}/jobs/${id}/cancel`, { method: "POST", headers: tunnel })).status).toBe(401);
+      // The owner's own machine doesn't need it.
+      const local = await fetch(`${url}/jobs`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ goal: "Swap 100 HBAR into USDC now" }) });
+      expect(local.status).toBe(202);
     } finally {
       server.close();
     }

@@ -13,6 +13,13 @@ const flag = (x: unknown, fallback: boolean) => (typeof x === "boolean" ? x : x 
 /** The web app's own pages, which a browser may open directly. */
 const PAGES = /^\/(jobs(\/[\w-]+)?|sellers|dashboard|status)?\/?$/;
 
+/** A request made on this machine, not passed on by a tunnel or proxy. */
+const isLocal = (req: Request) => {
+  const ip = req.socket.remoteAddress ?? "";
+  const forwarded = req.headers["x-forwarded-for"] ?? req.headers.forwarded ?? req.headers["x-real-ip"];
+  return !forwarded && (ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1");
+};
+
 /**
  * The HTTP API the frontend builds against (see docs/API.md). With `web`, it
  * also serves the built app from that folder, so one URL is the whole demo.
@@ -20,11 +27,12 @@ const PAGES = /^\/(jobs(\/[\w-]+)?|sellers|dashboard|status)?\/?$/;
 export function apiApp(rt: Runtime, opts: { corsOrigin?: string; mounts?: { path: string; app: Express }[]; token?: string; web?: string } = {}): Express {
   const app = express();
   const view = (job: Job) => jobView(job, { network: rt.network, name: rt.name, settlement: rt.jobs.settlement(job.id) });
-  // With a token set, starting and cancelling jobs needs it (a plan check costs a fee before anyone signs).
-  // Signing is protected by the owner's signature itself; reads stay open.
+  // With a token set, starting and cancelling jobs from elsewhere needs it (a plan check costs a fee
+  // before anyone signs); the owner's own machine doesn't. Signing is protected by the owner's
+  // signature itself; reads stay open.
   const guarded = (req: Request, res: Response, next: NextFunction) => {
-    if (!opts.token || req.headers.authorization === `Bearer ${opts.token}`) return next();
-    res.status(401).json({ error: "this API needs its token: send authorization: Bearer <API_TOKEN>" });
+    if (!opts.token || req.headers.authorization === `Bearer ${opts.token}` || isLocal(req)) return next();
+    res.status(401).json({ error: "Starting or stopping jobs on this server needs its API token. Jobs, sellers and receipts are open to everyone." });
   };
   const web = opts.web && existsSync(join(opts.web, "index.html")) ? opts.web : undefined;
 
