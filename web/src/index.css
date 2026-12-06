@@ -50,13 +50,6 @@
 @layer base {
   html {
     background-color: var(--color-desk);
-    /* A faint horizon in ETHGlobal's four colours along the bottom of the window. */
-    background-image:
-      radial-gradient(40rem 18rem at 10% 110%, rgb(91 181 122 / 0.2), transparent 70%),
-      radial-gradient(40rem 18rem at 37% 112%, rgb(242 191 75 / 0.2), transparent 70%),
-      radial-gradient(40rem 18rem at 63% 110%, rgb(238 106 123 / 0.17), transparent 70%),
-      radial-gradient(40rem 18rem at 90% 112%, rgb(90 121 230 / 0.22), transparent 70%);
-    background-attachment: fixed;
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 100%;
@@ -65,6 +58,13 @@
   }
   body {
     min-height: 100dvh;
+    /* A faint horizon in ETHGlobal's four colours along the bottom of the page, under the footer. */
+    background-image:
+      radial-gradient(40rem 18rem at 10% calc(100% + 2rem), rgb(91 181 122 / 0.2), transparent 70%),
+      radial-gradient(40rem 18rem at 37% calc(100% + 2.5rem), rgb(242 191 75 / 0.2), transparent 70%),
+      radial-gradient(40rem 18rem at 63% calc(100% + 2rem), rgb(238 106 123 / 0.17), transparent 70%),
+      radial-gradient(40rem 18rem at 90% calc(100% + 2.5rem), rgb(90 121 230 / 0.22), transparent 70%);
+    background-repeat: no-repeat;
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
   }
