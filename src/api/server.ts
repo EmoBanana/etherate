@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { toUnits } from "../core/assets.js";
 import { hashscan } from "../hedera/ids.js";
+import { TreasuryError, unconfiguredView, type PayoutKind } from "../blox/service.js";
 import { JobError, type Job } from "../jobs/service.js";
 import { amountView, jobView, sellerViews } from "../jobs/view.js";
 import type { Runtime } from "../runtime.js";
@@ -11,7 +12,7 @@ import type { ConfigView, StatsView } from "./types.js";
 const flag = (x: unknown, fallback: boolean) => (typeof x === "boolean" ? x : x === "true" ? true : x === "false" ? false : fallback);
 
 /** The web app's own pages, which a browser may open directly. */
-const PAGES = /^\/(jobs(\/[\w-]+)?|sellers|dashboard|status)?\/?$/;
+const PAGES = /^\/(jobs(\/[\w-]+)?|sellers|dashboard|status|treasury)?\/?$/;
 
 /** A request made on this machine, not passed on by a tunnel or proxy. */
 const isLocal = (req: Request) => {
@@ -131,6 +132,35 @@ export function apiApp(rt: Runtime, opts: { corsOrigin?: string; mounts?: { path
     res.json(view(rt.jobs.cancel(String(req.params.id))));
   });
 
+  /** Etherate's treasury on Bloxchain: its rule, balance and payouts. */
+  app.get("/treasury", async (_req, res) => {
+    res.json(rt.treasury ? await rt.treasury.view() : unconfiguredView());
+  });
+
+  const treasury = () => {
+    if (!rt.treasury) throw new TreasuryError(409, "The Bloxchain treasury isn't set up on this server: set BLOX_AGENT_KEY and BLOX_OWNER_KEY, then run npm run blox -- provision.");
+    return rt.treasury;
+  };
+
+  /** A payout signed on the server: the agent's own attempt, or an owner payout when the server holds the owner's test key. */
+  app.post("/treasury/payouts", guarded, async (req, res) => {
+    const t = treasury();
+    const payout = await t.payout(String((req.body ?? {}).kind ?? "") as PayoutKind);
+    res.json({ payout, treasury: await t.view() });
+  });
+
+  /** An owner payout for the owner's wallet to sign (EIP-712). */
+  app.post("/treasury/payouts/prepare", guarded, async (req, res) => {
+    res.json(await treasury().prepare(String((req.body ?? {}).kind ?? "") as PayoutKind));
+  });
+
+  /** Send a prepared payout with the owner's signature; the account decides. */
+  app.post("/treasury/payouts/:id/execute", guarded, async (req, res) => {
+    const t = treasury();
+    const payout = await t.execute(String(req.params.id), String((req.body ?? {}).signature ?? ""));
+    res.json({ payout, treasury: await t.view() });
+  });
+
   for (const m of opts.mounts ?? []) app.use(m.path, m.app);
 
   if (web) {
@@ -147,7 +177,7 @@ export function apiApp(rt: Runtime, opts: { corsOrigin?: string; mounts?: { path
   });
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    if (err instanceof JobError) {
+    if (err instanceof JobError || err instanceof TreasuryError) {
       res.status(err.status).json({ error: err.message });
       return;
     }

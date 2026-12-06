@@ -80,6 +80,18 @@ The signature is EIP-191 `personal_sign` of `signing.message`, exactly as served
 
 Before the run: the job ends `cancelled`. During the run: the program stops before its next step (a transaction already sent still settles) and the job ends `cancelled`. Sample: [`job-cancelled.json`](samples/job-cancelled.json).
 
+### `GET /treasury`
+
+Etherate's treasury on Bloxchain: `configured`, `ownerSigns` (`wallet` when the owner signs in their own wallet, `server` when this server holds the owner's test key), the `account`, `owner`, `agent`, `balance`, the account's rule as `policy` lines, and `payouts`, newest first, each `allowed` or refused with the protocol's own `reason` and a transaction `link`.
+
+### `POST /treasury/payouts/prepare` and `POST /treasury/payouts/:id/execute`
+
+An owner payout for the owner's wallet: `prepare` with `{ "kind": "signed" }` (a payout the rule allows) or `{ "kind": "token" }` (a token outside the rule) returns `id`, `signer` (the owner), `chain` (for the wallet to switch to) and `typedData`, the EIP-712 payload to sign with `eth_signTypedData_v4` as is. Send the signature to `execute` within ten minutes: `{ "signature": "0x…" }`. The agent sends it and the account decides; the answer is `{ payout, treasury }`.
+
+### `POST /treasury/payouts`
+
+A payout signed on the server: `{ "kind": "agent" }`, the agent paying on its own (the account refuses it), or `signed`/`token` when the server holds the owner's test key. Like starting a job, these need the API token from other machines.
+
 ## Errors
 
 Every error is `{ "error": "message" }` with a status code: `400` bad input, `401` wrong signer, `404` unknown job or route, `409` wrong state, `410` expired, `503` no planner configured, `500` anything else. Sample: [`error-401.json`](samples/error-401.json).

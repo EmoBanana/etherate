@@ -11,6 +11,7 @@ import { defaultFeed, type PriceFeed } from "./demo/prices.js";
 import { hederaClient } from "./hedera/client.js";
 import { HcsLog } from "./hedera/hcs.js";
 import { hashscan } from "./hedera/ids.js";
+import { treasuryFromEnv, type TreasuryService } from "./blox/service.js";
 import { MirrorNode } from "./hedera/mirror.js";
 import { SAUCERSWAP } from "./hedera/saucerswap.js";
 import { hederaTools } from "./hedera/tools.js";
@@ -60,6 +61,8 @@ export interface Runtime {
   name(recipient: string): string;
   /** Names of the built-in sellers and the jury. */
   sellers: SellerNames;
+  /** Etherate's treasury on Bloxchain, when BLOX_* is set (or simulated in paper mode). */
+  treasury?: TreasuryService;
   tools(hooks?: ToolHooks): Toolset;
   close(): void;
 }
@@ -201,6 +204,13 @@ export async function createRuntime(config: Config = loadConfig(), opts: { paper
     escrow,
   });
 
+  let treasury: TreasuryService | undefined;
+  try {
+    treasury = await treasuryFromEnv({ audit: root });
+  } catch (err) {
+    warnings.push(`Bloxchain treasury: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
   return {
     config,
     network,
@@ -218,6 +228,7 @@ export async function createRuntime(config: Config = loadConfig(), opts: { paper
     audit: root,
     name,
     sellers: names,
+    treasury,
     tools,
     close: () => {
       hedera?.client.close();
@@ -307,5 +318,6 @@ async function createPaperRuntime(config: Config): Promise<Runtime> {
     feed,
     track,
   });
-  return { config, network, mirror, feed, directory, track, seats, planner, warnings, jobs, audit: new MemoryLog(), name, sellers: names, tools, close: () => undefined };
+  const treasury = await treasuryFromEnv({ paper: true });
+  return { config, network, mirror, feed, directory, track, seats, planner, warnings, jobs, audit: new MemoryLog(), name, sellers: names, treasury, tools, close: () => undefined };
 }

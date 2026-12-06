@@ -10,6 +10,7 @@
  */
 import { erc20Abi, formatUnits, isAddress, type Address, type Hex } from "viem";
 import { loadConfig, readState, writeState } from "../src/config.js";
+import { payoutView, recordPayouts, type PayoutKind } from "../src/blox/service.js";
 import { BloxTreasury, type TransferOutcome } from "../src/blox/treasury.js";
 import { createRuntime } from "../src/runtime.js";
 
@@ -61,7 +62,7 @@ const balanceOf = async (who: Address) => {
 
 if (cmd === "provision" || cmd === "demo") {
   const account = await treasury.provision(log);
-  writeState({ ...state, blox: { chain, account } });
+  writeState({ ...state, blox: { chain, account, owner: treasury.owner } });
   console.log(`  account ${account}: ${treasury.explorer("address", account)}`);
 }
 
@@ -95,6 +96,9 @@ if (cmd === "demo") {
   for (const o of outcomes) {
     console.log(`  ${o.ok ? "✓ allowed" : "⛔ refused"}: ${o.label}${o.reason ? ` (${o.reason})` : ""}${o.link ? `\n      ${o.link}` : ""}`);
   }
+  // The app's Treasury page shows these too.
+  const kinds: PayoutKind[] = ["signed", "agent", "token"];
+  recordPayouts(outcomes.map((o, i) => payoutView(kinds[i]!, o)));
   // Receipts on Hedera too, next to the jobs they pay for.
   try {
     const rt = await createRuntime(cfg);
