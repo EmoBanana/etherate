@@ -92,3 +92,262 @@
     accent-color: var(--color-ink);
   }
 }
+
+@layer components {
+  /* The mandate: the only object on the desk that is printed on paper. */
+  .mandate {
+    position: relative;
+    background: var(--color-paper);
+    border: 1px solid var(--color-rule);
+    border-radius: 6px;
+    box-shadow:
+      0 1px 0 rgb(24 53 83 / 0.06),
+      0 22px 44px -28px rgb(24 53 83 / 0.5);
+  }
+  .mandate-seal {
+    float: right;
+    shape-outside: circle(50%);
+    margin: 0 0 0.75rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  @media (max-width: 30rem) {
+    .mandate-seal {
+      margin-left: 0.75rem;
+    }
+    .mandate-seal .seal {
+      width: min(var(--seal-size, 112px), 5rem);
+      height: auto;
+    }
+  }
+
+  /* A filled line on the card sits on a dotted rule, like a form. */
+  .card-line {
+    padding: 0.5rem 0 0.45rem;
+    border-bottom: 1px dotted var(--color-rule);
+    font-size: var(--text-line);
+    line-height: var(--text-line--line-height);
+  }
+  .card-line .k {
+    color: var(--color-ink-2);
+  }
+  .card-line .v {
+    font-weight: 700;
+  }
+
+  /* Dotted leader between a label and its value: "Plan check ....... 0.05 USDC". */
+  .leader {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .leader::after {
+    content: "";
+    order: 1;
+    flex: 1;
+    min-width: 1.5rem;
+    border-bottom: 1px dotted var(--color-rule);
+    transform: translateY(-0.3em);
+  }
+  .leader > :last-child {
+    order: 2;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 6px;
+    font-weight: 700;
+    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  }
+  .btn-primary {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    padding: 0.7rem 1.4rem;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--color-ink) 86%, black);
+  }
+  .btn-primary:disabled {
+    background: color-mix(in oklab, var(--color-ink) 35%, var(--color-desk));
+    color: color-mix(in oklab, var(--color-paper) 85%, transparent);
+  }
+  .btn-quiet {
+    color: var(--color-ink);
+    padding: 0.55rem 0.9rem;
+    border: 1px solid var(--color-rule);
+    background: transparent;
+  }
+  .btn-quiet:hover:not(:disabled) {
+    border-color: var(--color-ink-2);
+    background: color-mix(in oklab, var(--color-paper) 60%, transparent);
+  }
+  .btn-quiet:disabled {
+    color: var(--color-mute);
+  }
+
+  .link {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* <details> with a chevron that turns when open. */
+  .disclosure > summary {
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  .disclosure > summary .chev {
+    transition: transform 150ms ease;
+  }
+  .disclosure[open] > summary .chev {
+    transform: rotate(90deg);
+  }
+
+  .code {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    background: color-mix(in oklab, var(--color-desk) 55%, var(--color-paper));
+    border: 1px solid var(--color-rule);
+    border-radius: 5px;
+    padding: 0.9rem 1rem;
+    overflow-x: auto;
+    white-space: pre;
+    tab-size: 2;
+  }
+
+  /* The run as it happened: a rule with a node per step. */
+  .timeline {
+    position: relative;
+  }
+  .timeline::before {
+    content: "";
+    position: absolute;
+    left: 0.875rem;
+    top: 0.75rem;
+    bottom: 0.75rem;
+    border-left: 1px solid var(--color-rule);
+  }
+  .timeline > li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.75rem 1fr;
+    column-gap: 0.75rem;
+    padding: 0.55rem 0.75rem 0.55rem 0;
+  }
+  .node {
+    position: relative;
+    z-index: 1;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    background: var(--color-desk);
+    border: 1px solid var(--color-rule);
+  }
+  .step-refused {
+    background: color-mix(in oklab, var(--color-stop) 7%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-stop);
+    border-radius: 0 4px 4px 0;
+  }
+  .step-refused .node {
+    background: var(--color-stop);
+    border-color: var(--color-stop);
+    color: var(--color-paper);
+  }
+
+  .pulse {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+
+  /* A rejected draft gets the red pen. */
+  .struck {
+    position: relative;
+  }
+  .struck::after {
+    content: "";
+    position: absolute;
+    left: -0.1em;
+    right: -0.1em;
+    top: 54%;
+    border-top: 2px solid var(--color-stop);
+    transform: rotate(-2deg);
+    transform-origin: left center;
+    animation: strike 400ms ease-out both;
+  }
+
+  .bar {
+    height: 0.4rem;
+    border-radius: 999px;
+    background: var(--color-desk-2);
+    overflow: hidden;
+  }
+  .bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--color-seal);
+  }
+}
+
+/* The seal draws itself, once, when the card is ready to sign. */
+.seal-draw .seal-stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: seal-draw 1.5s cubic-bezier(0.25, 0.7, 0.2, 1) forwards;
+  animation-delay: calc(var(--layer) * 160ms + var(--i) * 9ms);
+}
+.seal-faint {
+  opacity: 0.2;
+}
+
+@keyframes seal-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes strike {
+  from {
+    transform: rotate(-2deg) scaleX(0);
+  }
+  to {
+    transform: rotate(-2deg) scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seal-draw .seal-stroke {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .pulse,
+  .struck::after {
+    animation: none;
+  }
+}
