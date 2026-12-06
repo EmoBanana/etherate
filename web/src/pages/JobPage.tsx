@@ -3,6 +3,7 @@ import { useConfig, useJobStream } from "../api/hooks";
 import type { JobView } from "../api/types";
 import { Ago, Loading, Problem, StatusBadge } from "../components/ui";
 import { cx } from "../lib/format";
+import { CardScreen } from "./job/CardScreen";
 import { Planning } from "./job/Planning";
 
 /** Keyed by id, so "Plan again" starts the next job's page fresh instead of showing the last one. */
@@ -56,6 +57,8 @@ function Job({ id }: { id: string }) {
 
       {job.status === "planning" || job.status === "checking" ? (
         <Planning job={job} config={config} onJob={setJob} />
+      ) : job.status === "awaiting_signature" ? (
+        <CardScreen key={job.plan?.hash} job={job} onJob={setJob} />
       ) : null}
     </div>
   );
