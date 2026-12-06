@@ -1,6 +1,8 @@
 import { Link, Route, Routes } from "react-router";
 import { Layout } from "./components/Layout";
+import { Dashboard } from "./pages/Dashboard";
 import { JobPage } from "./pages/JobPage";
+import { Jobs } from "./pages/Jobs";
 import { NewJob } from "./pages/NewJob";
 
 export function App() {
@@ -8,7 +10,9 @@ export function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<NewJob />} />
+        <Route path="/jobs" element={<Jobs />} />
         <Route path="/jobs/:id" element={<JobPage />} />
+        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Layout>
