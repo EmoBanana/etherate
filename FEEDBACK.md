@@ -6,7 +6,7 @@ Notes from integrating `@bloxchain/sdk` 2.0.2 and `@bloxchain/contracts` 2.0.0 (
 
 - **The official address book.** `official-deployed-addresses.json` with `resolveOfficialNetwork`, `getOfficialBasicMint` and `getOfficialAddress` meant we hard-coded no protocol addresses, and the same code resolves Sepolia, Base Sepolia or Arbitrum Sepolia by name or chain id.
 - **The reference provisioner.** `scripts/sanity-sdk/provision-account.ts` and its "three locks" (initialize, guard batch, role batch) explained more than the guides did. "Whitelist is not permission" saved us a debugging session.
-- **Errors that say what happened.** `explainError` gives the protocol's own names (`NoPermission`, `TargetNotWhitelisted`), and `assertInnerSuccess` catches the case where a transaction mines but the inner operation failed. Both made the refusal demo easy to report honestly.
+- **Errors that say what happened.** `explainError` gives the protocol's own names (`SignerNotAuthorized` for the agent paying alone, `TargetNotWhitelisted` for a token outside the policy), and `assertInnerSuccess` catches the case where a transaction mines but the inner operation failed. Both made the refusal demo easy to report honestly.
 - **Packaging.** Native ESM with NodeNext loaded under Node 20 with no bundler. Pinned versions and a changelog made it clear what we were on.
 
 ## Where we lost time

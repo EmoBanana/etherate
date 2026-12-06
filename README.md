@@ -63,16 +63,44 @@ With `ENS_DIRECTORY` set (for example `etherate.eth` on Sepolia), the seller dir
 
 `npm run ens` shows what each name should say and what it says now; `npm run ens -- --write` sets the records with the owner's Sepolia key (or set them by hand in the ENS app). With `PUBLIC_URL` set, the API serves every seller under `/sellers/<name>`, so one public URL reaches the whole market.
 
+Live on Sepolia (ENSv2 resolver), records set in one transaction per name: [etherate.eth](https://sepolia.app.ens.domains/etherate.eth) ([tx](https://sepolia.etherscan.io/tx/0xdf3fc8a64756d18241a806dad6eb0183b08c61d44a622d65ea243996ccba5ddb)), [forecast.etherate.eth](https://sepolia.app.ens.domains/forecast.etherate.eth) ([tx](https://sepolia.etherscan.io/tx/0xfd30de40abcbbd1a52a9d2ae55eaeeb2a06669e2776b23b7f8fdc815454b403b)), [volatility.etherate.eth](https://sepolia.app.ens.domains/volatility.etherate.eth) ([tx](https://sepolia.etherscan.io/tx/0xd3403bbe16b1a95866fb0dd177bac1cb8bef427061d64a4b31d20602c5e4342c)), [liquidity.etherate.eth](https://sepolia.app.ens.domains/liquidity.etherate.eth) ([tx](https://sepolia.etherscan.io/tx/0x8d56a171f9040a6a097caf980c0412a7f22fefa48885cfb0a0abdd6d9fb3d7bf)), [jury.etherate.eth](https://sepolia.app.ens.domains/jury.etherate.eth) ([tx](https://sepolia.etherscan.io/tx/0x90248f76cef46ca775d65bf8ef8e792e4253f5469959db880cafc74b3777eeab)).
+
 ## Treasury on Bloxchain
 
-Etherate's treasury is a Bloxchain governed account (a `BasicAccount` from the official `BasicFactory`, `@bloxchain/sdk` 2.0.2 and `@bloxchain/contracts` 2.0.0) on Base Sepolia. Its policy mirrors the card on-chain: payouts are `transfer` on one token, the owner signs each one, and the agent can only execute what the owner signed.
+Etherate's treasury is a Bloxchain governed account (a `BasicAccount` from the official `BasicFactory`, `@bloxchain/sdk` 2.0.2 and `@bloxchain/contracts` 2.0.0, the official deployment addresses) on Base Sepolia. Three parties share authority, and the account itself enforces the rule:
+
+| Who | Holds | Can |
+| --- | --- | --- |
+| Owner (a person) | their own wallet | sign a payout (EIP-712), from the app's Treasury page |
+| Agent (Etherate's server) | the broadcaster key | carry out a payout the owner signed, and pay its gas; never pay on its own |
+| The account | the rule, on-chain | allow `transfer` on one token, only with the owner's signature; refuse anything else |
+
+The card's rule and the treasury's are the same idea at two layers: the guard refuses a job's payment outside the signed card, and the Bloxchain account refuses a treasury payout outside its rule, even if this server were compromised. Every payout, allowed or refused, is a transaction on Base Sepolia and is also written to the Hedera audit topic.
+
+Set it up once:
 
 ```bash
+# two fresh testnet-only keys into .env; prints their addresses
+node -e 'const {generatePrivateKey:g,privateKeyToAccount:p}=require("viem/accounts");const fs=require("fs");if(/^BLOX_OWNER_KEY=0x/m.test(fs.readFileSync(".env","utf8"))){console.log("BLOX keys are already in .env");process.exit(0)}const o=g(),a=g();fs.appendFileSync(".env",`\nBLOX_OWNER_KEY=${o}\nBLOX_AGENT_KEY=${a}\n`);console.log("owner",p(o).address);console.log("agent",p(a).address)'
+# give both a little Base Sepolia ETH (Coinbase CDP or Alchemy faucet), then:
 npm run blox -- provision   # mint the account, whitelist the token, grant the owner and agent roles
-npm run blox -- demo        # one allowed payout, two refused: the agent alone, and a token outside the policy
+# send test USDC on Base Sepolia to the account it prints (https://faucet.circle.com)
 ```
 
-Every outcome, allowed or refused, is a transaction on Base Sepolia, and each one is also written to the Hedera audit topic. Integration notes are in [FEEDBACK.md](FEEDBACK.md).
+Live on Base Sepolia:
+
+| What | Transaction |
+| --- | --- |
+| The governed account | [0x84B9…b2Bf](https://sepolia.basescan.org/address/0x84B91ff43F559f6736Fc4d75aA1a64c735ABb2Bf) |
+| Minted from the official `BasicFactory` | [0xb1fe…78b5](https://sepolia.basescan.org/tx/0xb1fe0e96ebf5d7ef80eb471bbed9e76afdf4828a4d48655e1d4e9f89ab8e78b5) |
+| Test USDC whitelisted for `transfer` | [0xfeeb…e230](https://sepolia.basescan.org/tx/0xfeeba800d61ce37b48a2c36cec4a13c531456975e65fe9604a6db1e7e820e230) |
+| Owner and agent roles granted | [0xf0d6…2692](https://sepolia.basescan.org/tx/0xf0d6ad0a19e922c1fc5abb17d9aefaea84378ba4665c9e181f6ef43ac0f12692) |
+| Allowed: an owner-signed payout of 0.01 USDC | [0x4eb2…3066](https://sepolia.basescan.org/tx/0x4eb2a533cc33cf09da460515a14ba9e93b21bfa7f70badffeb8450f5efa63066) |
+| Refused: the agent paying alone (`SignerNotAuthorized`) | [0x5e29…b504](https://sepolia.basescan.org/tx/0x5e29317c58df93d15eee7d616ec6f2f95c0ba6d28aeb0e2cc08e4c8fff3ab504) |
+| Refused: an owner-signed transfer of a token outside the rule (`TargetNotWhitelisted`) | [0x4f73…b550](https://sepolia.basescan.org/tx/0x4f732044c2f962418338364e1231804c4092ec5d1d9e8eca94a39efe5fbbb550) |
+| The same outcomes on Hedera | [audit topic 0.0.11758638](https://hashscan.io/testnet/topic/0.0.11758638) |
+
+Then import `BLOX_OWNER_KEY` into your wallet (MetaMask: Add account, Import account), delete it from `.env` and restart: from then on the owner's wallet signs every payout and the server holds only the agent's key. On the app's **Treasury** page, **Test the rule** sends three real payouts: the owner's (allowed), the agent's own (refused, `SignerNotAuthorized`) and an owner-signed transfer of a token outside the rule (refused, `TargetNotWhitelisted`). `npm run blox -- demo` does the same from the terminal while the owner's key is still in `.env`. Integration notes are in [FEEDBACK.md](FEEDBACK.md).
 
 ## Run it (macOS)
 
