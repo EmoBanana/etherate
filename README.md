@@ -76,7 +76,7 @@ Every outcome, allowed or refused, is a transaction on Base Sepolia, and each on
 
 ## Run it (macOS)
 
-Needs Node 20+, and Ollama for local models.
+Needs Node 20.19+ or 22.12+ (the web build needs it), and Ollama for local models.
 
 ```bash
 git clone https://github.com/EmoBanana/etherate && cd etherate
