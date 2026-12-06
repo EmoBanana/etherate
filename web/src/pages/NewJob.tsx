@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
-import { useNavigate } from "react-router";
-import { api, errorText } from "../api/client";
+import { Link, useNavigate } from "react-router";
+import { ApiError, api, errorText } from "../api/client";
 import { useConfig } from "../api/hooks";
 import type { AmountView } from "../api/types";
 import { BlankSeal, Mandate, PendingLines } from "../components/Mandate";
@@ -28,6 +28,8 @@ export function NewJob() {
   const [workCheck, setWorkCheck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // Through a shared link, starting a job needs the server's token; watching doesn't.
+  const [watchOnly, setWatchOnly] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
 
   const ready = goal.trim().length > 0 && !busy;
@@ -43,6 +45,7 @@ export function NewJob() {
       navigate(`/jobs/${job.id}`, { state: { job } });
     } catch (err) {
       setError(errorText(err));
+      setWatchOnly(err instanceof ApiError && err.status === 401);
       setBusy(false);
     }
   }
@@ -129,7 +132,17 @@ export function NewJob() {
             </button>
             {error ? (
               <div className="mt-4">
-                <Problem>{error}</Problem>
+                <Problem
+                  action={
+                    watchOnly ? (
+                      <Link to="/jobs" className="link font-bold">
+                        Watch the jobs on this server
+                      </Link>
+                    ) : undefined
+                  }
+                >
+                  {error}
+                </Problem>
               </div>
             ) : null}
           </div>
