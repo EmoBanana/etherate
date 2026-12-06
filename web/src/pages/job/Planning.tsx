@@ -1,6 +1,6 @@
 import type { ConfigView, JobView } from "../../api/types";
 import { JuryBench } from "../../components/Jury";
-import { BlankSeal, CardLines, Mandate, PendingLines } from "../../components/Mandate";
+import { CardLines, Mandate, PendingLines } from "../../components/Mandate";
 import { Problem } from "../../components/ui";
 import { span } from "../../lib/format";
 import { useNow } from "../../lib/useNow";
@@ -25,7 +25,7 @@ export function Planning({ job, config, onJob }: { job: JobView; config?: Config
           : "Each draft runs in simulated markets first. A draft that overspends, throws or runs too long goes back with the reason."}
       </p>
 
-      <Mandate seal={<BlankSeal />} className="mt-6">
+      <Mandate className="mt-6">
         <CardLines lines={[`Goal: ${job.goal}`]} />
         <PendingLines note={checking ? "after the jury" : "after dry runs"} />
 

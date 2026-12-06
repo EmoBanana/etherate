@@ -1,27 +1,25 @@
 @import "tailwindcss";
 
 /*
- * Etherate at night: the whole app sits on the navy of ETHGlobal's diamond, and
- * the one thing printed on paper is the card you sign (.mandate re-inks itself
- * below). ETHGlobal's four rings carry meaning and nothing else: green for
- * sealed, passed and arrived; coral for refused; gold for waiting and a split
- * jury; blue for links and focus. They also engrave the seal on the card.
+ * Etherate: black-navy ink on white, set in Geist. ETHGlobal's four rings carry
+ * meaning and nothing else (green passed and arrived, coral refused, gold
+ * waiting, blue links and focus), plus one faint glow along the bottom edge.
  */
 @theme {
-  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, "SFMono-Regular", monospace;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SFMono-Regular", monospace;
 
-  --color-desk: #10133a;
-  --color-desk-2: #171b47;
-  --color-paper: #1b2052;
-  --color-ink: #f4f2ec;
-  --color-ink-2: #a9aed3;
-  --color-rule: #2b3065;
-  --color-seal: #74d39c;
-  --color-stop: #ff8494;
-  --color-caution: #f6c860;
-  --color-mute: #8c92bd;
-  --color-sky: #93a9ff;
+  --color-desk: #ffffff;
+  --color-desk-2: #f5f6fa;
+  --color-paper: #ffffff;
+  --color-ink: #101228;
+  --color-ink-2: #565970;
+  --color-rule: #e7e8f0;
+  --color-seal: #1d7f4c;
+  --color-stop: #c8334d;
+  --color-caution: #9a6300;
+  --color-mute: #6c6f87;
+  --color-sky: #3f5fd6;
 
   --color-ring-green: #5bb57a;
   --color-ring-gold: #f2bf4b;
@@ -51,9 +49,13 @@
 
 @layer base {
   html {
-    background:
-      radial-gradient(70rem 36rem at 60% -12rem, rgb(90 121 230 / 0.2), transparent 70%),
-      var(--color-desk);
+    background-color: var(--color-desk);
+    /* A faint horizon in ETHGlobal's four colours along the bottom of the window. */
+    background-image:
+      radial-gradient(40rem 18rem at 10% 110%, rgb(91 181 122 / 0.2), transparent 70%),
+      radial-gradient(40rem 18rem at 37% 112%, rgb(242 191 75 / 0.2), transparent 70%),
+      radial-gradient(40rem 18rem at 63% 110%, rgb(238 106 123 / 0.17), transparent 70%),
+      radial-gradient(40rem 18rem at 90% 112%, rgb(90 121 230 / 0.22), transparent 70%);
     background-attachment: fixed;
     color: var(--color-ink);
     font-family: var(--font-sans);
@@ -73,12 +75,12 @@
   h1,
   h2,
   h3 {
-    font-weight: 700;
-    letter-spacing: -0.022em;
+    font-weight: 600;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
   h1 {
-    letter-spacing: -0.032em;
+    letter-spacing: -0.04em;
   }
   p {
     text-wrap: pretty;
@@ -113,26 +115,21 @@
 @layer components {
   /* The mandate: the only object on the desk that is printed on paper. */
   .mandate {
-    --color-paper: #fcfbf7;
-    --color-desk: #f3f0e7;
-    --color-desk-2: #eae6da;
-    --color-ink: #1d2152;
-    --color-ink-2: #565b80;
-    --color-rule: #e2ddce;
-    --color-mute: #686c8c;
-    --color-seal: #23804f;
-    --color-stop: #c8334d;
-    --color-caution: #966000;
-    --color-sky: #3f5fd6;
     position: relative;
-    color: var(--color-ink);
     background: var(--color-paper);
+    border: 1px solid var(--color-rule);
     border-radius: 20px;
     box-shadow:
-      0 0 0 1px rgb(255 255 255 / 0.5) inset,
-      0 1px 0 rgb(255 255 255 / 0.08),
-      0 36px 80px -36px rgb(4 6 30 / 0.85),
-      0 0 0 1px rgb(4 6 30 / 0.35);
+      0 1px 2px rgb(16 18 40 / 0.04),
+      0 24px 48px -28px rgb(16 18 40 / 0.18);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  /* The goal box: the whole card lights up while you type in it. */
+  .composer:focus-within {
+    border-color: color-mix(in oklab, var(--color-sky) 45%, var(--color-rule));
+    box-shadow:
+      0 0 0 4px rgb(90 121 230 / 0.12),
+      0 24px 48px -28px rgb(16 18 40 / 0.18);
   }
   .mandate-seal {
     float: right;
@@ -191,8 +188,8 @@
     justify-content: center;
     gap: 0.5rem;
     border-radius: 999px;
-    font-weight: 600;
-    letter-spacing: -0.005em;
+    font-weight: 500;
+    letter-spacing: -0.01em;
     transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
   }
   .btn-primary {
