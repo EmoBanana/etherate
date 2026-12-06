@@ -30,6 +30,7 @@ import {
   TxAction,
   type GuardConfigAction,
   type MetaTransaction,
+  type MetaTxTypedData,
   type OfficialAddressesFile,
   type ResolvedOfficialNetwork,
   type RoleConfigAction,
@@ -51,8 +52,13 @@ export interface TreasuryOptions {
   /** Network key or chain id from the official address book, e.g. "base-sepolia" or 84532. */
   chain: string | number;
   rpcUrl: string;
-  /** Signs meta-transactions; owns the account. Testnet only. */
-  ownerKey: Hex;
+  /**
+   * Signs meta-transactions; owns the account. Testnet only. Needed to provision;
+   * without it, payouts are signed in the owner's own wallet (see prepareTransfer).
+   */
+  ownerKey?: Hex;
+  /** The owner's address, when the server doesn't hold the owner's key. */
+  ownerAddress?: Address;
   /** Executes meta-transactions and pays gas: the agent. */
   broadcasterKey: Hex;
   recovery?: Address;
@@ -69,7 +75,7 @@ export interface TransferOutcome {
   label: string;
   hash?: Hex;
   link?: string;
-  /** The protocol's own name for a refusal, e.g. TargetNotWhitelisted or NoPermission. */
+  /** The protocol's own name for a refusal, e.g. TargetNotWhitelisted or SignerNotAuthorized. */
   reason?: string;
   detail?: string;
 }
@@ -101,7 +107,7 @@ export class BloxTreasury {
   readonly owner: Address;
   readonly broadcaster: Address;
   account?: Address;
-  private ownerWallet: WalletClient;
+  private ownerWallet?: WalletClient;
   private broadcasterWallet: WalletClient;
 
   constructor(private opts: TreasuryOptions) {
@@ -109,13 +115,30 @@ export class BloxTreasury {
     this.chain = chainFor(this.network, opts.rpcUrl);
     const transport = http(opts.rpcUrl);
     this.client = createPublicClient({ chain: this.chain, transport }) as PublicClient;
-    const owner = privateKeyToAccount(opts.ownerKey);
+    const owner = opts.ownerKey ? privateKeyToAccount(opts.ownerKey) : undefined;
     const broadcaster = privateKeyToAccount(opts.broadcasterKey);
-    this.owner = owner.address;
+    const ownerAddress = owner?.address ?? opts.ownerAddress;
+    if (!ownerAddress) throw new Error("the treasury needs the owner's key (BLOX_OWNER_KEY) or address (BLOX_OWNER_ADDRESS)");
+    this.owner = ownerAddress;
     this.broadcaster = broadcaster.address;
-    this.ownerWallet = createWalletClient({ account: owner, chain: this.chain, transport }) as WalletClient;
+    if (owner) this.ownerWallet = createWalletClient({ account: owner, chain: this.chain, transport }) as WalletClient;
     this.broadcasterWallet = createWalletClient({ account: broadcaster, chain: this.chain, transport }) as WalletClient;
     this.account = opts.account;
+  }
+
+  /** Does this server hold the owner's key? Without it, the owner signs in their own wallet. */
+  get holdsOwnerKey(): boolean {
+    return Boolean(this.opts.ownerKey);
+  }
+
+  private ownerKey(): Hex {
+    if (!this.opts.ownerKey) throw new Error("this needs the owner's key (BLOX_OWNER_KEY); payouts can be signed in the owner's wallet instead");
+    return this.opts.ownerKey;
+  }
+
+  private ownerWalletClient(): WalletClient {
+    if (!this.ownerWallet) throw new Error("minting the account needs the owner's key (BLOX_OWNER_KEY)");
+    return this.ownerWallet;
   }
 
   explorer(kind: "tx" | "address", value: string): string {
@@ -136,7 +159,7 @@ export class BloxTreasury {
       return this.account;
     }
     const { factory: factoryAddress, implementation } = getOfficialBasicMint(this.network);
-    const factory = new BasicFactory(this.client, this.ownerWallet, factoryAddress, this.chain, basicFactorySendGasLimit(this.network));
+    const factory = new BasicFactory(this.client, this.ownerWalletClient(), factoryAddress, this.chain, basicFactorySendGasLimit(this.network));
     const pinned = await factory.implementation();
     if (pinned.toLowerCase() !== implementation.toLowerCase()) throw new Error(`BasicFactory pins ${pinned}, not the official BasicAccount ${implementation}`);
     const index = this.opts.index ?? 0n;
@@ -169,7 +192,7 @@ export class BloxTreasury {
       { requester: this.owner, target: account, value: 0n, gasLimit: batch.gasLimit, operationType: batch.operationType, executionSelector: batch.executionSelector, executionParams: batch.executionParams },
       metaTxParams,
     );
-    return signer.signMetaTransaction(unsigned, this.owner, this.opts.ownerKey);
+    return signer.signMetaTransaction(unsigned, this.owner, this.ownerKey());
   }
 
   /** Lock 2: only the treasury token is whitelisted for transfer(address,uint256). */
@@ -244,22 +267,19 @@ export class BloxTreasury {
   }
 
   /**
-   * A payout through the account: `signer` signs the request, the agent
-   * executes it. The account decides. A refusal is sent anyway (simulation
-   * off), so the refusal itself is on-chain and linkable.
+   * A payout for `signer` to sign: the unsigned meta-transaction, and its EIP-712
+   * payload for a wallet (eth_signTypedData_v4).
    */
-  async transfer(args: { token: Address; to: Address; amount: bigint; signer: "owner" | "agent"; label: string }): Promise<TransferOutcome> {
+  async prepareTransfer(args: { token: Address; to: Address; amount: bigint; signer: Address }): Promise<{ unsigned: MetaTransaction; typedData: MetaTxTypedData }> {
     const account = this.need();
     const selector = EngineBlox.ERC20_TRANSFER_SELECTOR;
-    const signerAddr = args.signer === "owner" ? this.owner : this.broadcaster;
-    const signerKey = args.signer === "owner" ? this.opts.ownerKey : this.opts.broadcasterKey;
     const gc = new GuardController(this.client, this.broadcasterWallet, account, this.chain);
     const schema = await gc.getFunctionSchema(selector);
     const signer = new MetaTransactionSigner(this.client, undefined, account, this.chain);
-    const metaTxParams = await gc.createMetaTxParams(account, GC_SEL.REQUEST_AND_APPROVE_EXECUTION_SELECTOR, TxAction.SIGN_META_REQUEST_AND_APPROVE, await metaTxDeadlineFor(this.client, 3600), 0n, signerAddr);
+    const metaTxParams = await gc.createMetaTxParams(account, GC_SEL.REQUEST_AND_APPROVE_EXECUTION_SELECTOR, TxAction.SIGN_META_REQUEST_AND_APPROVE, await metaTxDeadlineFor(this.client, 3600), 0n, args.signer);
     const unsigned = await signer.createUnsignedMetaTransactionForNew(
       {
-        requester: signerAddr,
+        requester: args.signer,
         target: args.token,
         value: 0n,
         gasLimit: 200_000n,
@@ -269,7 +289,33 @@ export class BloxTreasury {
       },
       metaTxParams,
     );
+    return { unsigned, typedData: await signer.buildTypedData(unsigned) };
+  }
+
+  /** A payout signed in a wallet: attach the signature and send it. The account decides. */
+  async executeSigned(unsigned: MetaTransaction, signature: Hex, label: string): Promise<TransferOutcome> {
+    const signer = new MetaTransactionSigner(this.client, undefined, this.need(), this.chain);
+    const signed = await signer.createSignedMetaTransactionWithSignature(unsigned, signature);
+    return this.send(signed, label);
+  }
+
+  /**
+   * A payout through the account, signed here: `signer` signs the request with
+   * the key this server holds, the agent executes it. The account decides.
+   */
+  async transfer(args: { token: Address; to: Address; amount: bigint; signer: "owner" | "agent"; label: string }): Promise<TransferOutcome> {
+    const signerAddr = args.signer === "owner" ? this.owner : this.broadcaster;
+    const signerKey = args.signer === "owner" ? this.ownerKey() : this.opts.broadcasterKey;
+    const { unsigned } = await this.prepareTransfer({ token: args.token, to: args.to, amount: args.amount, signer: signerAddr });
+    const signer = new MetaTransactionSigner(this.client, undefined, this.need(), this.chain);
     const signed = await signer.signMetaTransaction(unsigned, signerAddr, signerKey);
+    return this.send(signed, args.label);
+  }
+
+  /** Send a signed payout. A refusal is sent anyway (simulation off), so the refusal itself is on-chain and linkable. */
+  private async send(signed: MetaTransaction, label: string): Promise<TransferOutcome> {
+    const account = this.need();
+    const gc = new GuardController(this.client, this.broadcasterWallet, account, this.chain);
     let reason: string | undefined;
     let detail: string | undefined;
     try {
@@ -290,17 +336,17 @@ export class BloxTreasury {
       const result = await gc.requestAndApproveExecution(signed, { from: this.broadcaster, gas: 1_000_000n, simulationMode: "skip" });
       const receipt = await result.wait();
       const link = this.explorer("tx", result.hash);
-      if (receipt.status !== "success") return { ok: false, label: args.label, hash: result.hash, link, reason: reason ?? "reverted", detail };
+      if (receipt.status !== "success") return { ok: false, label, hash: result.hash, link, reason: reason ?? "reverted", detail };
       try {
         assertInnerSuccess(receipt);
-        return { ok: true, label: args.label, hash: result.hash, link };
+        return { ok: true, label, hash: result.hash, link };
       } catch (inner) {
         const e = explainError(inner);
-        return { ok: false, label: args.label, hash: result.hash, link, reason: reason ?? e.errorName, detail: detail ?? e.message };
+        return { ok: false, label, hash: result.hash, link, reason: reason ?? e.errorName, detail: detail ?? e.message };
       }
     } catch (err) {
       const e = explainError(err);
-      return { ok: false, label: args.label, reason: reason ?? e.errorName, detail: detail ?? e.message };
+      return { ok: false, label, reason: reason ?? e.errorName, detail: detail ?? e.message };
     }
   }
 }
