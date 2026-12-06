@@ -1,4 +1,6 @@
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { toUnits } from "../core/assets.js";
 import { hashscan } from "../hedera/ids.js";
 import { JobError, type Job } from "../jobs/service.js";
@@ -8,8 +10,14 @@ import type { ConfigView, StatsView } from "./types.js";
 
 const flag = (x: unknown, fallback: boolean) => (typeof x === "boolean" ? x : x === "true" ? true : x === "false" ? false : fallback);
 
-/** The HTTP API the frontend builds against. See docs/API.md. */
-export function apiApp(rt: Runtime, opts: { corsOrigin?: string; mounts?: { path: string; app: Express }[]; token?: string } = {}): Express {
+/** The web app's own pages, which a browser may open directly. */
+const PAGES = /^\/(jobs(\/[\w-]+)?|sellers|dashboard|status)?\/?$/;
+
+/**
+ * The HTTP API the frontend builds against (see docs/API.md). With `web`, it
+ * also serves the built app from that folder, so one URL is the whole demo.
+ */
+export function apiApp(rt: Runtime, opts: { corsOrigin?: string; mounts?: { path: string; app: Express }[]; token?: string; web?: string } = {}): Express {
   const app = express();
   const view = (job: Job) => jobView(job, { network: rt.network, name: rt.name, settlement: rt.jobs.settlement(job.id) });
   // With a token set, starting and cancelling jobs needs it (a plan check costs a fee before anyone signs).
@@ -18,17 +26,27 @@ export function apiApp(rt: Runtime, opts: { corsOrigin?: string; mounts?: { path
     if (!opts.token || req.headers.authorization === `Bearer ${opts.token}`) return next();
     res.status(401).json({ error: "this API needs its token: send authorization: Bearer <API_TOKEN>" });
   };
+  const web = opts.web && existsSync(join(opts.web, "index.html")) ? opts.web : undefined;
 
   app.use((req, res, next) => {
     res.setHeader("access-control-allow-origin", opts.corsOrigin ?? "*");
     res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
-    res.setHeader("access-control-allow-headers", "content-type, authorization");
+    res.setHeader("access-control-allow-headers", "content-type, authorization, ngrok-skip-browser-warning");
     if (req.method === "OPTIONS") {
       res.status(204).end();
       return;
     }
     next();
   });
+  // The app's pages share paths with the API (/jobs, /sellers): a browser opening one gets the app,
+  // and the app's own requests (which don't ask for HTML) get JSON.
+  if (web) {
+    app.get(PAGES, (req, res, next) => {
+      if (!req.headers.accept?.includes("text/html")) return next();
+      res.setHeader("cache-control", "no-cache");
+      res.sendFile(join(web, "index.html"));
+    });
+  }
   app.use(express.json({ limit: "64kb" }));
 
   app.get("/health", (_req, res) => {
@@ -106,6 +124,15 @@ export function apiApp(rt: Runtime, opts: { corsOrigin?: string; mounts?: { path
   });
 
   for (const m of opts.mounts ?? []) app.use(m.path, m.app);
+
+  if (web) {
+    // Hashed assets can be cached for good; the page itself is always checked again.
+    app.use(
+      express.static(web, {
+        setHeaders: (res, path) => res.setHeader("cache-control", path.endsWith(".html") ? "no-cache" : "public, max-age=31536000, immutable"),
+      }),
+    );
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ error: "not found" });

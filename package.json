@@ -18,6 +18,8 @@
     "mcp": "tsx scripts/mcp.ts",
     "sellers": "tsx scripts/sellers.ts",
     "api": "tsx scripts/api.ts",
+    "web:dev": "npm --prefix web install && npm --prefix web run dev",
+    "web:build": "npm --prefix web install && npm --prefix web run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

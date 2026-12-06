@@ -1,6 +1,8 @@
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import type { Express } from "express";
+import { existsSync } from "node:fs";
 import type { Server } from "node:http";
+import { fileURLToPath } from "node:url";
 import { apiApp } from "./api/server.js";
 import { defaultFeed } from "./demo/prices.js";
 import { demoSellers } from "./demo/sellers.js";
@@ -14,6 +16,9 @@ const listen = (app: { listen(port: number, cb: () => void): Server }, port: num
   new Promise<Server>((resolve) => {
     const s = app.listen(port, () => resolve(s));
   });
+
+/** The built web app (npm run web:build), served by the API at its root. */
+export const webDist = fileURLToPath(new URL("../web/dist", import.meta.url));
 
 /** A seller's short path under the API: forecast.etherate.eth is served at /sellers/forecast. */
 export const sellerPath = (name: string) => `/sellers/${name.split(".")[0]}`;
@@ -75,8 +80,10 @@ export async function startApi(rt: Runtime, log: (line: string) => void = consol
   const mounts: { path: string; app: Express }[] = specs.map((spec) => ({ path: sellerPath(spec.name), app: sellerApp(spec, facilitator) }));
   const token = process.env.API_TOKEN || undefined;
   if (rt.config.publicUrl && !token) log("  ! PUBLIC_URL is set but API_TOKEN is not: anyone who can reach it can start jobs");
-  const server = await listen(apiApp(rt, { corsOrigin: process.env.CORS_ORIGIN, mounts, token }), rt.config.apiPort);
+  const server = await listen(apiApp(rt, { corsOrigin: process.env.CORS_ORIGIN, mounts, token, web: webDist }), rt.config.apiPort);
   log(`  API on http://localhost:${rt.config.apiPort}${rt.config.publicUrl ? ` (public: ${rt.config.publicUrl})` : ""}`);
+  if (existsSync(`${webDist}/index.html`)) log(`  app on http://localhost:${rt.config.apiPort}/${rt.config.publicUrl ? ` (public: ${rt.config.publicUrl.replace(/\/$/, "")}/)` : ""}`);
+  else log("  no web app built yet: run `npm run web:build` once to serve it here");
   for (const m of mounts) log(`  ${m.path} serves a seller too`);
   const timer = setInterval(() => {
     scoreTrackRecords(rt)

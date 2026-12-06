@@ -1,5 +1,7 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { apiApp } from "../src/api/server.js";
 import type { ConfigView, JobView } from "../src/api/types.js";
@@ -153,6 +155,38 @@ describe("HTTP API with a token", () => {
       expect((await fetch(`${url}/jobs/${id}/cancel`, { method: "POST" })).status).toBe(401);
     } finally {
       server.close();
+    }
+  });
+});
+
+describe("HTTP API with the web app", () => {
+  it("serves the built app next to the API, sending its pages to browsers and JSON to the app", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "etherate-web-"));
+    writeFileSync(join(dir, "index.html"), "<!doctype html><title>Etherate</title>");
+    mkdirSync(join(dir, "assets"));
+    writeFileSync(join(dir, "assets", "app-1a2b.js"), "console.log(1)");
+    const server = apiApp(rt, { web: dir }).listen(0);
+    await new Promise((r) => server.once("listening", r));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const browser = { accept: "text/html,application/xhtml+xml,*/*;q=0.8" };
+    try {
+      const page = await fetch(`${url}/`, { headers: browser });
+      expect(page.status).toBe(200);
+      expect(await page.text()).toContain("<title>Etherate</title>");
+      expect(page.headers.get("cache-control")).toBe("no-cache");
+      for (const path of ["/jobs", "/jobs/abc123", "/sellers", "/dashboard", "/status"]) {
+        expect(await (await fetch(url + path, { headers: browser })).text()).toContain("<title>Etherate</title>");
+      }
+      expect(Array.isArray(await (await fetch(`${url}/jobs`)).json())).toBe(true);
+      expect(((await (await fetch(`${url}/config`, { headers: browser })).json()) as ConfigView).network).toBe("hedera:testnet");
+      const asset = await fetch(`${url}/assets/app-1a2b.js`);
+      expect(asset.headers.get("cache-control")).toContain("immutable");
+      expect((await fetch(`${url}/nope`)).status).toBe(404);
+      const pre = await fetch(`${url}/jobs`, { method: "OPTIONS" });
+      expect(pre.headers.get("access-control-allow-headers")).toContain("ngrok-skip-browser-warning");
+    } finally {
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });
