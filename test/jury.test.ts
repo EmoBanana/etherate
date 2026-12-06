@@ -16,6 +16,7 @@ describe("reading votes", () => {
   it("accepts fenced JSON, thinking blocks and percent confidence", () => {
     expect(parseVote("```json\n" + vote("pass") + "\n```")).toEqual({ verdict: "pass", confidence: 0.9, reason: "It does what the goal says." });
     expect(parseVote('<think>hmm {"x":1}</think>{"verdict":"FAIL","confidence":80,"reason":"Pays an extra party."}')).toEqual({ verdict: "fail", confidence: 0.8, reason: "Pays an extra party." });
+    expect(parseVote('It calls api.dex.swap({ sell: "HBAR" }) and nothing else.\n{"verdict":"pass","confidence":0.9,"reason":"Only swaps."} Done.')).toEqual({ verdict: "pass", confidence: 0.9, reason: "Only swaps." });
   });
 
   it("rejects replies without a usable vote", () => {

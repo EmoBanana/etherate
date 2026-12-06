@@ -42,17 +42,48 @@ export interface Verdict {
 
 const SYNONYMS: Record<string, Ballot> = { pass: "pass", yes: "pass", approve: "pass", fail: "fail", no: "fail", reject: "fail", unsure: "unsure", uncertain: "unsure", abstain: "unsure" };
 
-/** Read a juror's reply. Tolerates code fences and thinking blocks; rejects anything else. */
+/** The last top-level JSON object in a text: reasoning models (MiniMax) may write prose, or code with braces, before the vote. */
+function lastJsonObject(text: string): Record<string, unknown> | undefined {
+  let found: Record<string, unknown> | undefined;
+  let foundEnd = -1;
+  for (let start = text.indexOf("{"); start >= 0; start = text.indexOf("{", start + 1)) {
+    const end = closingBrace(text, start);
+    if (end <= foundEnd) continue; // never closes, or lies inside an object already found
+    try {
+      const o: unknown = JSON.parse(text.slice(start, end + 1));
+      if (o && typeof o === "object" && !Array.isArray(o)) {
+        found = o as Record<string, unknown>;
+        foundEnd = end;
+      }
+    } catch {
+      // prose or code, not JSON
+    }
+  }
+  return found;
+}
+
+/** Where the object opening at start closes, skipping braces inside strings; -1 if it never does. */
+function closingBrace(text: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (c === "\\") i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = true;
+    else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/** Read a juror's reply. Tolerates code fences, thinking blocks and prose around the vote; rejects anything else. */
 export function parseVote(text: string): Vote {
   const cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, "");
-  const m = cleaned.match(/\{[\s\S]*\}/);
-  if (!m) throw new Error("the reply has no JSON object");
-  let o: Record<string, unknown>;
-  try {
-    o = JSON.parse(m[0]) as Record<string, unknown>;
-  } catch {
-    throw new Error("the reply's JSON does not parse");
-  }
+  if (!/\{[\s\S]*\}/.test(cleaned)) throw new Error("the reply has no JSON object");
+  const o = lastJsonObject(cleaned);
+  if (!o) throw new Error("the reply's JSON does not parse");
   const verdict = SYNONYMS[String(o.verdict ?? "").trim().toLowerCase()];
   if (!verdict) throw new Error(`verdict must be pass, fail or unsure, got ${JSON.stringify(o.verdict)}`);
   let confidence = typeof o.confidence === "number" ? o.confidence : Number(o.confidence);
