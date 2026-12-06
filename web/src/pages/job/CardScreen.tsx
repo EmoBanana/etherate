@@ -43,6 +43,20 @@ export function CardScreen({ job, onJob }: { job: JobView; onJob: (j: JobView) =
         ) : null}
         {job.jury.plan ? <JuryLine verdict={job.jury.plan} /> : null}
         <Program code={plan.code} hash={plan.hash} />
+        <details className="disclosure mt-3">
+          <summary className="text-small text-ink">
+            <ChevronIcon size={14} className="chev" />
+            Show what your wallet signs
+          </summary>
+          <div className="mt-3 space-y-2">
+            <p className="text-micro text-ink-2">
+              Your wallet shows this exact text. It names this job, the plan hash and an expiry, so the signature can't start a different program or be used after it lapses.
+            </p>
+            <pre className="code whitespace-pre-wrap break-words">
+              <code>{job.signing.message}</code>
+            </pre>
+          </div>
+        </details>
       </Mandate>
 
       {job.attempts.length ? (
