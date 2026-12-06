@@ -27,18 +27,10 @@ async function switchTo(provider: Requester, chain: PreparedPayoutView["chain"])
  * what it signs; the agent can only send it on, and the account checks it.
  */
 export async function signPayout(wallet: Wallet, p: PreparedPayoutView, opts: { anyWallet?: boolean } = {}): Promise<`0x${string}`> {
-  let account: `0x${string}`;
-  let connector: Awaited<ReturnType<Wallet["ensureConnected"]>>["connector"];
-  try {
-    ({ account, connector } = await wallet.ensureConnected());
-  } catch (err) {
-    // Connected a moment ago, before this render caught up: use that connection.
-    if ((err as Error)?.name !== "ConnectorAlreadyConnectedError" || !wallet.connector) throw err;
-    connector = wallet.connector;
-    const accounts = (await ((await connector.getProvider()) as Requester).request({ method: "eth_accounts" })) as `0x${string}`[];
-    if (!accounts[0]) throw err;
-    account = accounts[0];
-  }
+  // ensureConnected reuses a connection made a moment ago, before this render caught up.
+  const connected = await wallet.ensureConnected();
+  const connector = connected.connector;
+  let account = connected.account;
   if (!opts.anyWallet && !sameAddr(account, p.signer)) {
     const chosen = await wallet.chooseAccount(connector, p.signer);
     if (!chosen) throw new Error(`Connect the treasury owner (${shortAddr(p.signer)}) in your wallet.`);

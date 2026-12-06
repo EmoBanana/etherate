@@ -1,5 +1,6 @@
 import type { Address } from "viem";
-import { type Connector, useConnect, useConnection, useConnectors, useDisconnect, useSignMessage } from "wagmi";
+import { type Connector, useConfig, useConnect, useConnection, useConnectors, useDisconnect, useSignMessage } from "wagmi";
+import { getConnection } from "wagmi/actions";
 import { sameAddr } from "../lib/format";
 
 type Requester = { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
@@ -31,21 +32,37 @@ export function walletMessage(err: unknown, action: "connect" | "sign"): string 
 }
 
 export function useWallet() {
+  const config = useConfig();
   const connection = useConnection();
   const connectors = useConnectors();
   const connect = useConnect();
   const disconnect = useDisconnect();
   const sign = useSignMessage();
 
-  /** Connect if needed; returns the account and the connector it came from. */
+  /**
+   * Connect if needed; returns the account and the connector it came from.
+   * Reads the wallet's live state rather than this render's, so a connection
+   * made a moment ago (in the header, or an earlier step) is reused, not
+   * attempted twice.
+   */
   async function ensureConnected(choice?: Connector): Promise<{ account: Address; connector: Connector }> {
-    if (connection.isConnected && connection.address && connection.connector && !choice) return { account: connection.address, connector: connection.connector };
+    const live = getConnection(config);
+    if (!choice && live.isConnected && live.address && live.connector) return { account: live.address, connector: live.connector };
     const connector = choice ?? preferredConnector(connectors);
     if (!connector) throw Object.assign(new Error("No browser wallet found."), { name: "ProviderNotFoundError" });
-    const res = await connect.mutateAsync({ connector });
-    const account = res.accounts[0];
-    if (!account) throw new Error("The wallet connected without sharing an account.");
-    return { account, connector };
+    try {
+      const res = await connect.mutateAsync({ connector });
+      const account = res.accounts[0];
+      if (!account) throw new Error("The wallet connected without sharing an account.");
+      return { account, connector };
+    } catch (err) {
+      if ((err as Error)?.name !== "ConnectorAlreadyConnectedError") throw err;
+      const now = getConnection(config);
+      if (now.address && now.connector) return { account: now.address, connector: now.connector };
+      const [account] = await connector.getAccounts();
+      if (!account) throw err;
+      return { account, connector };
+    }
   }
 
   /**
