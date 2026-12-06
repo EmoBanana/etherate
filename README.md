@@ -221,7 +221,7 @@ The demo sellers are x402 agents on Hedera, paid in USDC: `forecast.etherate.eth
 | Bloxchain | [`src/blox`](src/blox), [`scripts/blox.ts`](scripts/blox.ts) | the governed treasury on Base Sepolia |
 | Model Context Protocol | [`src/mcp`](src/mcp) | MCP servers as typed plan tools |
 | Gemma 4 (Ollama), Gemini API | [`src/agent`](src/agent) | the planner, with a hosted fallback |
-| GLM, DeepSeek, MiniMax (GonkaRouter, OpenRouter) | [`src/jury`](src/jury) | the three jurors |
+| GLM 5.3 Flash, DeepSeek V4 Flash (GonkaRouter), Gemini 3.5 Flash Lite (Gemini API) | [`src/jury`](src/jury) | the three jurors |
 | viem, wagmi, MetaMask | [`web/src/wallet`](web/src/wallet), [`src/blox`](src/blox) | signing the card (EIP-191) and treasury payouts (EIP-712) |
 | React, Vite, Tailwind, Express | [`web`](web), [`src/api`](src/api) | the app and its API |
 
