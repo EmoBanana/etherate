@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { useConfig, usePaperMode } from "../api/hooks";
-import { API_ORIGIN } from "../lib/env";
 import { cx } from "../lib/format";
 import { WalletButton } from "../wallet/WalletButton";
 import { Logo } from "./Logo";
@@ -101,9 +100,6 @@ export function Layout({ children }: { children: ReactNode }) {
             <ExternalLink href={REPO} className="link">
               Code
             </ExternalLink>
-            <span className="text-micro">
-              API <code>{API_ORIGIN}</code>
-            </span>
           </p>
         </div>
       </footer>
