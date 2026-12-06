@@ -4,7 +4,7 @@ import { useConfig, usePaperMode } from "../api/hooks";
 import { API_ORIGIN } from "../lib/env";
 import { cx } from "../lib/format";
 import { WalletButton } from "../wallet/WalletButton";
-import { Seal } from "./Seal";
+import { Logo } from "./Logo";
 import { ExternalLink } from "./ui";
 
 const NAV = [
@@ -26,7 +26,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="border-b border-rule">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
           <Link to="/" className="flex items-center gap-2 font-bold tracking-tight" aria-label="Etherate, new job">
-            <Seal seed="etherate" size={26} mini />
+            <Logo size={28} className="text-ink" />
             <span className="text-[1.1875rem]">Etherate</span>
           </Link>
           <nav aria-label="Main" className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
