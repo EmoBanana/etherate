@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { cx, shortHash, splitLine } from "../lib/format";
-import { Seal } from "./Seal";
 
 /** The paper card, with its seal floated top right so the lines wrap around it. */
 export function Mandate({
@@ -12,7 +11,7 @@ export function Mandate({
   as: Tag = "section",
   label,
 }: {
-  seal: ReactNode;
+  seal?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   compact?: boolean;
@@ -22,27 +21,21 @@ export function Mandate({
 }) {
   return (
     <Tag className={cx("mandate", compact ? "px-4 py-4" : "px-5 py-5 sm:px-8 sm:py-7", className)} aria-label={label}>
-      <div className="mandate-seal">{seal}</div>
+      {seal ? <div className="mandate-seal">{seal}</div> : null}
       <div>{children}</div>
-      {footer ? <div className={cx("clear-both border-t border-ink/70", compact ? "mt-3 pt-3" : "mt-6 pt-5")}>{footer}</div> : null}
+      {footer ? <div className={cx("clear-both border-t border-rule", compact ? "mt-3 pt-3" : "mt-6 pt-5")}>{footer}</div> : null}
     </Tag>
   );
 }
 
-/** The seal of a plan, with its hash beneath like a serial number. */
-export function PlanSeal({ hash, size = 112, draw = false }: { hash: string; size?: number; draw?: boolean }) {
+/** The plan's hash, like a serial number in the corner of the card. */
+export function PlanSeal({ hash }: { hash: string; size?: number; draw?: boolean }) {
   return (
-    <>
-      <Seal seed={hash} size={size} draw={draw} label={`Seal of plan ${hash}`} />
-      <code className="text-[0.6875rem] text-ink-2" title={hash}>
-        {shortHash(hash)}
-      </code>
-    </>
+    <code className="text-[0.6875rem] text-mute" title={hash}>
+      {shortHash(hash)}
+    </code>
   );
 }
-
-/** Before there is a plan: a watermark seal. */
-export const BlankSeal = ({ size = 112 }: { size?: number }) => <Seal seed="etherate" size={size} faint />;
 
 /** card.lines in order, exactly as the backend wrote them. */
 export function CardLines({ lines, compact = false }: { lines: string[]; compact?: boolean }) {
