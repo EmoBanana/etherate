@@ -1,0 +1,62 @@
+import { Link, useLocation, useParams } from "react-router";
+import { useConfig, useJobStream } from "../api/hooks";
+import type { JobView } from "../api/types";
+import { Ago, Loading, Problem, StatusBadge } from "../components/ui";
+import { cx } from "../lib/format";
+import { Planning } from "./job/Planning";
+
+/** Keyed by id, so "Plan again" starts the next job's page fresh instead of showing the last one. */
+export function JobPage() {
+  const { id = "" } = useParams();
+  return <Job key={id} id={id} />;
+}
+
+function Job({ id }: { id: string }) {
+  const location = useLocation();
+  const initial = (location.state as { job?: JobView } | null)?.job;
+  const { job, error, setJob } = useJobStream(id, initial);
+  const { data: config } = useConfig();
+
+  if (!job) {
+    if (error) {
+      return (
+        <div className="mx-auto max-w-3xl space-y-4">
+          <Problem>{error.message}</Problem>
+          <Link to="/" className="btn btn-quiet text-small">
+            Start a new job
+          </Link>
+        </div>
+      );
+    }
+    return <Loading>Loading job {id}</Loading>;
+  }
+
+  // Planning and the card sit in one centred column; the run and its outcome use the full width.
+  const narrow = job.status === "planning" || job.status === "checking" || job.status === "awaiting_signature";
+
+  return (
+    <div>
+      <div className={cx("mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-2", narrow && "mx-auto max-w-3xl")}>
+        <Link to="/jobs" className="link">
+          Jobs
+        </Link>
+        <span aria-hidden>/</span>
+        <code className="text-ink">{job.id}</code>
+        <StatusBadge status={job.status} />
+        <span>
+          created <Ago iso={job.createdAt} />
+        </span>
+      </div>
+
+      {error ? (
+        <div className={cx("mb-6", narrow && "mx-auto max-w-3xl")}>
+          <Problem>{error.message} The page will catch up when the API answers again.</Problem>
+        </div>
+      ) : null}
+
+      {job.status === "planning" || job.status === "checking" ? (
+        <Planning job={job} config={config} onJob={setJob} />
+      ) : null}
+    </div>
+  );
+}
