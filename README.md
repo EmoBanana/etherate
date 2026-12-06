@@ -104,6 +104,17 @@ Start the sellers with `GREEDY_SELLER=forecast npm start`: the forecast seller d
 
 `npm run paper` runs the whole flow (planning, dry runs, jury, one signature, the run, receipts) with nothing moving on any chain and no keys. It uses your planner and jurors when they are configured, and canned ones otherwise; any wallet may sign. Time runs 30 times faster (`PAPER_SPEED`). It is the quickest way to try goals before spending testnet funds, and what the frontend can build against.
 
+## Web app
+
+The frontend is in [`web/`](web): write a goal, watch the drafts and the jury, read the card, sign once with MetaMask, then follow the run, the refusals, the settlement and the receipts.
+
+```bash
+npm run paper                            # or npm start
+cd web && npm install && npm run dev     # http://localhost:5173
+```
+
+Set `VITE_API_URL` if the API is not on `http://localhost:8787`. More in [web/README.md](web/README.md).
+
 ## Develop
 
 ```bash
@@ -127,3 +138,4 @@ The HTTP API is documented in [docs/API.md](docs/API.md), with real responses in
 | `src/api` | the HTTP API |
 | `src/paper.ts` | paper mode |
 | `scripts` | start, paper, setup, doctor, pools, job, settle, verify, ens, blox, mcp |
+| `web` | the frontend: Vite, React, wagmi |
