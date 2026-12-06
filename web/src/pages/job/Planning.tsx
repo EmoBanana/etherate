@@ -2,6 +2,8 @@ import type { ConfigView, JobView } from "../../api/types";
 import { JuryBench } from "../../components/Jury";
 import { BlankSeal, CardLines, Mandate, PendingLines } from "../../components/Mandate";
 import { Problem } from "../../components/ui";
+import { span } from "../../lib/format";
+import { useNow } from "../../lib/useNow";
 import { Drafts, useCancel } from "./parts";
 
 /** Status planning, then checking: drafts as they come back, then the jury at work. */
@@ -10,6 +12,9 @@ export function Planning({ job, config, onJob }: { job: JobView; config?: Config
   const accepted = job.attempts.some((a) => a.accepted);
   const sealed = job.audit.messages.filter((m) => m.type === "jury.commit").length;
   const { cancel, busy, error } = useCancel(job, onJob);
+  // A local model can take minutes over a draft: show that it is still at work.
+  const now = useNow(1000);
+  const elapsed = span(Math.max(0, now - Date.parse(job.createdAt)));
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -38,7 +43,10 @@ export function Planning({ job, config, onJob }: { job: JobView; config?: Config
       </Mandate>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" className="btn btn-quiet text-small" onClick={() => void cancel()} disabled={busy}>
+        <p className="text-small text-ink-2" title="Since you started the job">
+          Working for {elapsed}
+        </p>
+        <button type="button" className="btn btn-quiet ml-auto text-small" onClick={() => void cancel()} disabled={busy}>
           {busy ? "Cancelling…" : "Cancel"}
         </button>
         {error ? <Problem>{error}</Problem> : null}
