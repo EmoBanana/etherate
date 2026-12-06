@@ -4,6 +4,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { JobPage } from "./pages/JobPage";
 import { Jobs } from "./pages/Jobs";
 import { NewJob } from "./pages/NewJob";
+import { Sellers } from "./pages/Sellers";
 
 export function App() {
   return (
@@ -12,6 +13,7 @@ export function App() {
         <Route path="/" element={<NewJob />} />
         <Route path="/jobs" element={<Jobs />} />
         <Route path="/jobs/:id" element={<JobPage />} />
+        <Route path="/sellers" element={<Sellers />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
