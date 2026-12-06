@@ -2,6 +2,8 @@
 
 **Your agent iterates. You sign once.**
 
+**Live demo:** <https://foam-buggy-squash.ngrok-free.dev>. It's served through a free ngrok tunnel, so ngrok shows a notice first (choose Visit Site). Anyone can watch jobs, sellers and receipts there; starting a job needs the server's token. If the link is offline, `npm run paper` runs the whole flow locally with no keys ([Paper mode](#paper-mode)).
+
 Agent wallets cap what an agent spends, not what it gets. A job that needs several paid agents pays each one separately, win or lose, and a failure halfway pays for nothing. And every step either asks the owner again or runs unchecked.
 
 Etherate has the agent write the whole job as one program, in Code Mode: every tool, MCP server and x402 seller agent is a typed function, and the model writes the program that calls them. Before anything runs, the program is dry-run in six simulated markets, including one where every seller lies. The worst case becomes a short card. The owner signs that card once. The same program, byte for byte, then runs for real under a guard that refuses anything outside the card. Every step lands on a Hedera Consensus Service topic.
