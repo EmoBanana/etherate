@@ -34,6 +34,8 @@ function seedBytes(seed: string): number[] {
 type Shape = { kind: "circle"; cx: number; cy: number; r: number } | { kind: "ellipse"; rx: number; ry: number; angle: number };
 type Layer = { tone: "seal" | "ink"; width: number; shapes: Shape[] };
 
+const INKS = ["var(--color-ring-blue)", "var(--color-ring-green)", "var(--color-ring-gold)", "var(--color-ring-coral)"];
+
 function design(seed: string, mini: boolean): Layer[] {
   const b = seedBytes(seed);
   const at = (i: number) => b[i % b.length] ?? 0;
@@ -121,13 +123,15 @@ export function Seal({
       aria-hidden={label ? undefined : true}
     >
       {layers.map((layer, li) => (
-        <g key={li} fill="none" stroke={layer.tone === "seal" ? "var(--color-seal)" : "var(--color-ink)"} strokeWidth={layer.width}>
-          {layer.shapes.map((s) => {
+        <g key={li} fill="none" stroke="var(--color-ink)" strokeWidth={layer.width}>
+          {layer.shapes.map((s, si) => {
             const style = { "--i": n++, "--layer": li } as CSSProperties;
+            // The engraved lines run through ETHGlobal's four ring colours, like the inks of a banknote.
+            const stroke = layer.tone === "seal" ? INKS[(si + li) % INKS.length] : undefined;
             return s.kind === "circle" ? (
-              <circle key={n} className="seal-stroke" cx={s.cx} cy={s.cy} r={s.r} pathLength={1} style={style} />
+              <circle key={n} className="seal-stroke" cx={s.cx} cy={s.cy} r={s.r} pathLength={1} stroke={stroke} style={style} />
             ) : (
-              <ellipse key={n} className="seal-stroke" rx={s.rx} ry={s.ry} transform={`rotate(${s.angle})`} pathLength={1} style={style} />
+              <ellipse key={n} className="seal-stroke" rx={s.rx} ry={s.ry} transform={`rotate(${s.angle})`} pathLength={1} stroke={stroke} style={style} />
             );
           })}
         </g>

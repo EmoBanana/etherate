@@ -5,12 +5,18 @@ import { ApiError, api, errorText } from "../api/client";
 import { useConfig } from "../api/hooks";
 import type { AmountView } from "../api/types";
 import { BlankSeal, Mandate, PendingLines } from "../components/Mandate";
-import { Orbit } from "../components/Orbit";
 import { Problem } from "../components/ui";
 import { useTitle } from "../lib/useTitle";
 
 const PLACEHOLDER = "Move up to 100 HBAR into USDC this week, buying only when the forecast is down.";
 const MAX = 500;
+
+const STEPS = [
+  { title: "Plans the job as one program", text: "Every seller, swap and check is a call in one script, not a step at a time." },
+  { title: "Dry-runs it in six markets", text: "Steady, rally, slide, crash, whipsaw, and a crash where every seller lies." },
+  { title: "Puts the worst case on one card", text: "The most that can leave, the least that must arrive, and who can be paid." },
+  { title: "Runs only what you signed", text: "One signature in MetaMask. Anything off the card is refused, and every step lands on Hedera." },
+];
 
 /** Goals the planner handles well, to start from in a demo instead of typing. */
 const EXAMPLES = [
@@ -57,20 +63,28 @@ export function NewJob() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <div className="flex items-center justify-between gap-8">
-        <div>
-          <h1 id="goal-label" className="text-h1 sm:text-[3rem] sm:leading-[1.04]">
-            What should your agent do?
-          </h1>
-          <p className="mt-4 max-w-[52ch] text-line text-ink-2">
-            It writes the whole job as one program and tests it in simulated markets. You read the worst case on one card, and sign once.
-          </p>
-        </div>
-        <Orbit size={168} className="hidden shrink-0 md:block" />
+    <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,35rem)]">
+      <div className="lg:sticky lg:top-28 lg:pt-4">
+        <h1 id="goal-label" className="text-h1 sm:text-[3.25rem] sm:leading-[1.02]">
+          What should your agent do?
+        </h1>
+        <p className="mt-5 max-w-[44ch] text-line text-ink-2">
+          It writes the whole job as one program and tests it in simulated markets. You read the worst case on one card, and sign once.
+        </p>
+        <ol className="mt-10 max-w-[30rem] border-t border-rule">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="grid grid-cols-[2rem_1fr] gap-x-2 border-b border-rule py-4">
+              <span className="pt-px text-small font-semibold text-mute tabular-nums">{i + 1}</span>
+              <span>
+                <span className="block font-semibold">{step.title}</span>
+                <span className="mt-0.5 block text-small text-ink-2">{step.text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
       </div>
 
-      <form onSubmit={submit} className="mt-10">
+      <form onSubmit={submit}>
         <Mandate seal={<BlankSeal />} label="New job">
           <p className="text-line font-bold">Goal</p>
           <p id="goal-hint" className="mt-1 max-w-[44ch] text-small text-ink-2">
@@ -88,7 +102,7 @@ export function NewJob() {
             maxLength={MAX}
             rows={4}
             autoFocus
-            className="clear-both mt-4 block w-full resize-y rounded-md border border-rule bg-white/70 px-3.5 py-3 text-[1.25rem] leading-snug font-bold text-ink placeholder:font-normal placeholder:italic placeholder:text-ink-2 focus:border-ink focus:outline-none"
+            className="clear-both mt-4 block w-full resize-y rounded-xl border border-rule bg-white px-4 py-3.5 text-[1.1875rem] leading-snug font-semibold text-ink shadow-[inset_0_1px_2px_rgb(29_33_82/0.06)] placeholder:font-normal placeholder:text-mute focus:border-sky focus:ring-4 focus:ring-sky/15 focus:outline-none"
           />
           <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-small">
@@ -121,6 +135,7 @@ export function NewJob() {
               onChange={setPlanCheck}
               label="Plan check"
               price={config?.jury.planCheckPrice}
+              known={!!config}
               hint="Three independent AI jurors confirm the program matches your goal."
             />
             <Check
@@ -128,11 +143,12 @@ export function NewJob() {
               onChange={setWorkCheck}
               label="Work check"
               price={config?.jury.workCheckPrice}
+              known={!!config}
               hint="Jurors judge seller answers that can't be measured."
             />
           </fieldset>
 
-          <div className="mt-7 border-t border-ink/70 pt-5">
+          <div className="mt-7 border-t border-rule pt-6">
             <button type="submit" className="btn btn-primary min-w-40 text-line" disabled={!ready}>
               {busy ? "Sending…" : "Plan it"}
             </button>
@@ -163,12 +179,14 @@ function Check({
   onChange,
   label,
   price,
+  known,
   hint,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label: string;
   price?: AmountView;
+  known: boolean;
   hint: string;
 }) {
   return (
@@ -177,7 +195,7 @@ function Check({
       <span>
         <span className="leader">
           <span className="font-bold">{label}</span>
-          <span className="text-small font-bold">{price ? price.display : <span className="font-normal text-ink-2">no fee</span>}</span>
+          <span className="text-small font-bold">{price ? price.display : known ? <span className="font-normal text-ink-2">no fee</span> : null}</span>
         </span>
         <span className="block text-small text-ink-2">{hint}</span>
       </span>

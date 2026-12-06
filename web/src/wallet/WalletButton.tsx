@@ -67,7 +67,7 @@ export function WalletButton() {
       )}
 
       {open ? (
-        <div className="absolute right-0 z-20 mt-2 w-72 rounded-md border border-rule bg-paper p-3 shadow-lg shadow-ink/10">
+        <div className="absolute right-0 z-20 mt-2 w-72 rounded-xl border border-rule bg-paper p-3 shadow-2xl shadow-black/40">
           {wallet.isConnected && wallet.address ? (
             <>
               <p className="text-micro text-ink-2">Connected with {wallet.connector?.name ?? "your wallet"}</p>

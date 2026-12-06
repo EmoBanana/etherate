@@ -1,27 +1,27 @@
 @import "tailwindcss";
 
 /*
- * Etherate, in ETHGlobal's colours: the navy of its diamond for ink, on a cool
- * white desk. Its four rings carry meaning and nothing else: green for sealed,
- * passed and arrived; coral for refused and rejected; gold for waiting and a
- * split jury; blue for links and what is active. The ring tones decorate; the
- * deeper text tones read at 4.5:1 or better on white.
+ * Etherate at night: the whole app sits on the navy of ETHGlobal's diamond, and
+ * the one thing printed on paper is the card you sign (.mandate re-inks itself
+ * below). ETHGlobal's four rings carry meaning and nothing else: green for
+ * sealed, passed and arrived; coral for refused; gold for waiting and a split
+ * jury; blue for links and focus. They also engrave the seal on the card.
  */
 @theme {
   --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, "SFMono-Regular", monospace;
 
-  --color-desk: #f4f5fa;
-  --color-desk-2: #e9ebf4;
-  --color-paper: #ffffff;
-  --color-ink: #1d2152;
-  --color-ink-2: #545a80;
-  --color-rule: #dcdfec;
-  --color-seal: #24804f;
-  --color-stop: #c8334d;
-  --color-caution: #9a6300;
-  --color-mute: #646a8a;
-  --color-sky: #3f5fd6;
+  --color-desk: #10133a;
+  --color-desk-2: #171b47;
+  --color-paper: #1b2052;
+  --color-ink: #f4f2ec;
+  --color-ink-2: #a9aed3;
+  --color-rule: #2b3065;
+  --color-seal: #74d39c;
+  --color-stop: #ff8494;
+  --color-caution: #f6c860;
+  --color-mute: #8c92bd;
+  --color-sky: #93a9ff;
 
   --color-ring-green: #5bb57a;
   --color-ring-gold: #f2bf4b;
@@ -51,7 +51,10 @@
 
 @layer base {
   html {
-    background: var(--color-desk);
+    background:
+      radial-gradient(70rem 36rem at 60% -12rem, rgb(90 121 230 / 0.2), transparent 70%),
+      var(--color-desk);
+    background-attachment: fixed;
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 100%;
@@ -75,8 +78,7 @@
     text-wrap: balance;
   }
   h1 {
-    font-weight: 800;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.032em;
   }
   p {
     text-wrap: pretty;
@@ -111,13 +113,26 @@
 @layer components {
   /* The mandate: the only object on the desk that is printed on paper. */
   .mandate {
+    --color-paper: #fcfbf7;
+    --color-desk: #f3f0e7;
+    --color-desk-2: #eae6da;
+    --color-ink: #1d2152;
+    --color-ink-2: #565b80;
+    --color-rule: #e2ddce;
+    --color-mute: #686c8c;
+    --color-seal: #23804f;
+    --color-stop: #c8334d;
+    --color-caution: #966000;
+    --color-sky: #3f5fd6;
     position: relative;
+    color: var(--color-ink);
     background: var(--color-paper);
-    border: 1px solid var(--color-rule);
-    border-radius: 18px;
+    border-radius: 20px;
     box-shadow:
-      0 1px 2px rgb(29 33 82 / 0.06),
-      0 28px 56px -32px rgb(29 33 82 / 0.38);
+      0 0 0 1px rgb(255 255 255 / 0.5) inset,
+      0 1px 0 rgb(255 255 255 / 0.08),
+      0 36px 80px -36px rgb(4 6 30 / 0.85),
+      0 0 0 1px rgb(4 6 30 / 0.35);
   }
   .mandate-seal {
     float: right;
@@ -366,46 +381,5 @@
   .pulse,
   .struck::after {
     animation: none;
-  }
-}
-
-@layer components {
-  /* ETHGlobal's four rings as a band along the top of every page. */
-  .brand-stripe {
-    height: 3px;
-    background: linear-gradient(
-      90deg,
-      var(--color-ring-green) 0 25%,
-      var(--color-ring-gold) 25% 50%,
-      var(--color-ring-coral) 50% 75%,
-      var(--color-ring-blue) 75% 100%
-    );
-  }
-
-  /* The orbit around the mark on the new job page: drawn once, then still. */
-  .orbit-arc {
-    stroke-dasharray: 84 16;
-    stroke-dashoffset: -8;
-    animation: orbit-draw 1100ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-  .orbit-arc:nth-of-type(2) {
-    animation-delay: 140ms;
-  }
-  .orbit-arc:nth-of-type(3) {
-    animation-delay: 280ms;
-  }
-  .orbit-arc:nth-of-type(4) {
-    animation-delay: 420ms;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .orbit-arc {
-      animation: none;
-    }
-  }
-}
-
-@keyframes orbit-draw {
-  from {
-    stroke-dashoffset: 92;
   }
 }
