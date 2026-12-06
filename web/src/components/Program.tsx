@@ -12,7 +12,7 @@ export function Program({ code, hash }: { code: string; hash: string }) {
         <p className="text-micro text-ink-2">
           Plan hash <code className="break-all text-ink">{hash}</code>. The signature covers this hash, so the program that runs is this one, byte for byte.
         </p>
-        <pre className="code max-h-[28rem]">
+        <pre className="code max-h-[28rem]" tabIndex={0} aria-label="The program">
           <code>{code}</code>
         </pre>
       </div>

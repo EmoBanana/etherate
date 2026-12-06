@@ -52,7 +52,7 @@ export function CardScreen({ job, onJob }: { job: JobView; onJob: (j: JobView) =
             <p className="text-micro text-ink-2">
               Your wallet shows this exact text. It names this job, the plan hash and an expiry, so the signature can't start a different program or be used after it lapses.
             </p>
-            <pre className="code whitespace-pre-wrap break-words">
+            <pre className="code whitespace-pre-wrap break-words" tabIndex={0} aria-label="The message your wallet signs">
               <code>{job.signing.message}</code>
             </pre>
           </div>

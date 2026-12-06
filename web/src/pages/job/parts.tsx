@@ -86,7 +86,7 @@ export function SignedCard({ job }: { job: JobView }) {
   if (!job.card || !job.plan) return null;
   return (
     <Mandate compact seal={<PlanSeal hash={job.plan.hash} size={60} />} footer={job.signing ? <Endorsement signing={job.signing} /> : undefined}>
-      <h3 className="mb-1 text-line font-bold">{job.signing?.signedAt ? "The signed card" : "The card, unsigned"}</h3>
+      <h2 className="mb-1 text-line font-bold">{job.signing?.signedAt ? "The signed card" : "The card, unsigned"}</h2>
       <CardLines lines={job.card.lines} compact />
       {job.jury.plan ? <p className="mt-2 text-small text-ink-2">{job.jury.plan.summary}</p> : null}
     </Mandate>

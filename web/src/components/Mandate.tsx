@@ -67,8 +67,8 @@ export function PendingLines({ note = "after dry runs" }: { note?: string }) {
   return (
     <div aria-hidden>
       {["At most leaves:", "At least arrives:", "Paid only to:"].map((k) => (
-        <p key={k} className="card-line leader text-ink-2/70">
-          <span className="k text-ink-2/70!">{k}</span>
+        <p key={k} className="card-line leader text-ink-2">
+          <span className="k">{k}</span>
           <span className="text-micro italic">{note}</span>
         </p>
       ))}

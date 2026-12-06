@@ -82,7 +82,7 @@ export function NewJob() {
             maxLength={MAX}
             rows={4}
             autoFocus
-            className="clear-both mt-4 block w-full resize-y rounded-md border border-rule bg-white/70 px-3.5 py-3 text-[1.25rem] leading-snug font-bold text-ink placeholder:font-normal placeholder:text-ink-2/55 focus:border-ink focus:outline-none"
+            className="clear-both mt-4 block w-full resize-y rounded-md border border-rule bg-white/70 px-3.5 py-3 text-[1.25rem] leading-snug font-bold text-ink placeholder:font-normal placeholder:italic placeholder:text-ink-2 focus:border-ink focus:outline-none"
           />
           <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-small">

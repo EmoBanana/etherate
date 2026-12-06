@@ -101,7 +101,7 @@ const KIND = { plan: "Plan check", work: "Work check" } as const;
 export function JuryFees({ fees }: { fees: FeeView[] }) {
   return (
     <div>
-      <h3 className="mb-2 text-line font-bold">Jury fees paid</h3>
+      <h2 className="mb-2 text-line font-bold">Jury fees paid</h2>
       <ul className="divide-y divide-rule border-y border-rule">
         {fees.map((f, i) => (
           <li key={i} className="py-2.5">

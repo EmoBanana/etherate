@@ -6,7 +6,7 @@ import { HashScan, Tag } from "./ui";
 export function Trades({ trades, live }: { trades: TradeView[]; live?: boolean }) {
   return (
     <div>
-      <h3 className="mb-2 text-line font-bold">Trades</h3>
+      <h2 className="mb-2 text-line font-bold">Trades</h2>
       {trades.length ? (
         <ul className="divide-y divide-rule border-y border-rule">
           {trades.map((t, i) => (
@@ -33,7 +33,7 @@ export function Trades({ trades, live }: { trades: TradeView[]; live?: boolean }
 export function Purchases({ purchases, live }: { purchases: PurchaseView[]; live?: boolean }) {
   return (
     <div>
-      <h3 className="mb-2 text-line font-bold">Answers bought</h3>
+      <h2 className="mb-2 text-line font-bold">Answers bought</h2>
       {purchases.length ? (
         <ul className="divide-y divide-rule border-y border-rule">
           {purchases.map((p, i) => (
@@ -52,7 +52,7 @@ export function Purchases({ purchases, live }: { purchases: PurchaseView[]; live
                   <ChevronIcon size={14} className="chev" />
                   The answer
                 </summary>
-                <pre className="code mt-2 max-h-72 text-[0.75rem]">
+                <pre className="code mt-2 max-h-72 text-[0.75rem]" tabIndex={0} aria-label={`Answer from ${p.seller}`}>
                   <code>{pretty(p.answer)}</code>
                 </pre>
               </details>

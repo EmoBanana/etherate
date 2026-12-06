@@ -82,7 +82,7 @@ export function Done({ job }: { job: JobView }) {
                     <ChevronIcon size={14} className="chev" />
                     Program log ({run.logs.length} {run.logs.length === 1 ? "line" : "lines"})
                   </summary>
-                  <pre className="code mt-2 max-h-64 text-[0.75rem]">
+                  <pre className="code mt-2 max-h-64 text-[0.75rem]" tabIndex={0} aria-label="Program log">
                     <code>{run.logs.join("\n")}</code>
                   </pre>
                 </details>
