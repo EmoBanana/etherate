@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { useConfig, usePaperMode } from "../api/hooks";
-import { API_URL } from "../lib/env";
+import { API_ORIGIN } from "../lib/env";
 import { cx } from "../lib/format";
 import { WalletButton } from "../wallet/WalletButton";
 import { Seal } from "./Seal";
@@ -75,7 +75,7 @@ export function Layout({ children }: { children: ReactNode }) {
               Status
             </Link>
             <span>
-              API <code>{API_URL}</code>
+              API <code>{API_ORIGIN}</code>
             </span>
           </p>
         </div>

@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import { useConfig } from "../api/hooks";
 import { AlertIcon, TickIcon } from "../components/Icons";
 import { ExternalLink, Loading, Problem, Section } from "../components/ui";
-import { API_TOKEN, API_URL } from "../lib/env";
+import { API_ORIGIN, API_TOKEN } from "../lib/env";
 import { clock } from "../lib/format";
 
 /** For the person running the server: how it is set up, and any setup warnings. */
@@ -22,7 +22,7 @@ export function Status() {
       <Section title="API">
         <Rows>
           <Row k="Address">
-            <code>{API_URL}</code>
+            <code>{API_ORIGIN}</code>
           </Row>
           <Row k="Health">
             {health.data?.ok ? (

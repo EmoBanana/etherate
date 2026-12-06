@@ -22,7 +22,7 @@ async function call<T>(path: string, { method = "GET", body, guarded = false }: 
   try {
     res = await fetch(`${API_URL}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    throw new ApiError(0, `Can't reach the Etherate API at ${API_URL}. Start the backend with npm run paper or npm start.`);
+    throw new ApiError(0, `Can't reach the Etherate API at ${API_URL || window.location.origin}. Start the backend with npm run paper or npm start.`);
   }
   const text = await res.text();
   let data: unknown;
