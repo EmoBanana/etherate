@@ -1,7 +1,7 @@
 import { Link, useLocation, useParams } from "react-router";
 import { useConfig, useJobStream } from "../api/hooks";
 import type { JobView } from "../api/types";
-import { Ago, Loading, Problem, StatusBadge, statusLabel } from "../components/ui";
+import { Ago, CopyLink, Loading, Problem, StatusBadge, statusLabel } from "../components/ui";
 import { cx } from "../lib/format";
 import { useTitle } from "../lib/useTitle";
 import { CardScreen } from "./job/CardScreen";
@@ -52,6 +52,7 @@ function Job({ id }: { id: string }) {
         <span>
           created <Ago iso={job.createdAt} />
         </span>
+        <CopyLink className="ml-auto" />
       </div>
 
       {error ? (

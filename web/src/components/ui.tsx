@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { JobStatus } from "../api/types";
 import { ago, cx, fullStamp } from "../lib/format";
 import { useNow } from "../lib/useNow";
@@ -45,6 +45,30 @@ const STATUS: Record<JobStatus, { label: string; className: string; live?: boole
 };
 
 export const statusLabel = (status: JobStatus) => STATUS[status].label;
+
+/** Copies the page's address, for sharing a job (through a tunnel, say). */
+export function CopyLink({ className }: { className?: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  if (typeof navigator === "undefined" || !navigator.clipboard) return null;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+    } catch {
+      /* the browser refused; the address bar still has it */
+    }
+  };
+  return (
+    <button type="button" className={cx("link text-ink-2 hover:text-ink", className)} onClick={() => void copy()}>
+      <span aria-live="polite">{copied ? "Link copied" : "Copy link"}</span>
+    </button>
+  );
+}
 
 export function StatusBadge({ status }: { status: JobStatus }) {
   const s = STATUS[status];
