@@ -4,6 +4,7 @@ import type { JobView } from "../api/types";
 import { Ago, Loading, Problem, StatusBadge } from "../components/ui";
 import { cx } from "../lib/format";
 import { CardScreen } from "./job/CardScreen";
+import { Done } from "./job/Done";
 import { Planning } from "./job/Planning";
 import { Running } from "./job/Running";
 
@@ -62,7 +63,9 @@ function Job({ id }: { id: string }) {
         <CardScreen key={job.plan?.hash} job={job} onJob={setJob} />
       ) : job.status === "running" ? (
         <Running job={job} onJob={setJob} />
-      ) : null}
+      ) : (
+        <Done job={job} />
+      )}
     </div>
   );
 }
