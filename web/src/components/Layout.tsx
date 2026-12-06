@@ -12,6 +12,7 @@ const NAV = [
   { to: "/jobs", label: "Jobs" },
   { to: "/sellers", label: "Sellers" },
   { to: "/dashboard", label: "Dashboard" },
+  { to: "/treasury", label: "Treasury" },
 ];
 
 export function Layout({ children }: { children: ReactNode }) {

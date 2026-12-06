@@ -1,5 +1,5 @@
 import { API_TOKEN, API_URL } from "../lib/env";
-import type { ConfigView, JobView, SellerView, StatsView } from "./types";
+import type { ConfigView, JobView, PayoutView, PreparedPayoutView, SellerView, StatsView, TreasuryView } from "./types";
 
 /** An error from the API, with its message exactly as the backend wrote it. `status` 0 means unreachable. */
 export class ApiError extends Error {
@@ -54,6 +54,13 @@ export const api = {
   sign: (id: string, signature: string) => call<JobView>(`${job(id)}/sign`, { method: "POST", body: { signature } }),
   cancel: (id: string) => call<JobView>(`${job(id)}/cancel`, { method: "POST", guarded: true }),
   eventsUrl: (id: string) => `${API_URL}${job(id)}/events`,
+  treasury: () => call<TreasuryView>("/treasury"),
+  /** A payout signed on the server: the agent's own attempt, or the owner's when the server holds the owner's test key. */
+  treasuryPayout: (kind: PayoutView["kind"]) => call<{ payout: PayoutView; treasury: TreasuryView }>("/treasury/payouts", { method: "POST", body: { kind }, guarded: true }),
+  /** An owner payout for the owner's wallet to sign. */
+  prepareTreasuryPayout: (kind: PreparedPayoutView["kind"]) => call<PreparedPayoutView>("/treasury/payouts/prepare", { method: "POST", body: { kind }, guarded: true }),
+  executeTreasuryPayout: (id: string, signature: string) =>
+    call<{ payout: PayoutView; treasury: TreasuryView }>(`/treasury/payouts/${encodeURIComponent(id)}/execute`, { method: "POST", body: { signature }, guarded: true }),
 };
 
 export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));

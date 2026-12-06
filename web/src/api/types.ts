@@ -199,3 +199,58 @@ export interface ConfigView {
   ens?: { name: string; records: Record<string, string>; app: string };
   jury: { seats: { seat: string; family: string; model: string }[]; planCheckPrice?: AmountView; workCheckPrice?: AmountView; warnings: string[] };
 }
+
+/** One payout through the Bloxchain treasury, allowed or refused by the account itself. */
+export interface PayoutView {
+  at: string;
+  /** signed: the owner signed it. agent: the agent alone. token: a token outside the policy. */
+  kind: "signed" | "agent" | "token";
+  /** What the account's rule should do with it. */
+  expected: "allowed" | "refused";
+  ok: boolean;
+  label: string;
+  /** The protocol's own name for a refusal, e.g. SignerNotAuthorized or TargetNotWhitelisted. */
+  reason?: string;
+  detail?: string;
+  txHash?: string;
+  /** Block explorer; absent in paper mode. */
+  link?: string;
+}
+
+/** Etherate's treasury: a Bloxchain account (Base Sepolia by default) whose rule mirrors the card. */
+export interface TreasuryView {
+  /** False until BLOX_OWNER_KEY and BLOX_AGENT_KEY are set. */
+  configured: boolean;
+  paper?: boolean;
+  /** What to do next, while it isn't ready. */
+  setup?: string;
+  network?: string;
+  chainId?: number;
+  account?: { address: string; link?: string };
+  owner?: string;
+  agent?: string;
+  /** wallet: the owner signs each payout in their own wallet. server: this server holds the owner's test key. */
+  ownerSigns?: "wallet" | "server";
+  /** For a wallet to switch to this network before signing. */
+  chain?: { id: number; name: string; rpcUrl: string; explorer?: string };
+  token?: { address: string; symbol: string; link?: string };
+  balance?: string;
+  /** The account's rule, in plain lines. */
+  policy: string[];
+  /** Newest first. */
+  payouts: PayoutView[];
+  error?: string;
+}
+
+/** An owner payout waiting for the owner's wallet signature (EIP-712, eth_signTypedData_v4). */
+export interface PreparedPayoutView {
+  id: string;
+  kind: "signed" | "token";
+  label: string;
+  /** The address that must sign: the treasury's owner. */
+  signer: string;
+  chain: { id: number; name: string; rpcUrl: string; explorer?: string };
+  /** The payload to sign as is; numbers are decimal strings. */
+  typedData: { domain: Record<string, unknown>; types: Record<string, { name: string; type: string }[]>; primaryType: string; message: Record<string, unknown> };
+  expiresAt: string;
+}

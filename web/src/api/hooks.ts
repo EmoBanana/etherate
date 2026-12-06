@@ -7,6 +7,7 @@ export const useConfig = () => useQuery({ queryKey: ["config"], queryFn: api.con
 export const useSellers = () => useQuery({ queryKey: ["sellers"], queryFn: api.sellers, refetchInterval: 30_000 });
 export const useStats = () => useQuery({ queryKey: ["stats"], queryFn: api.stats, refetchInterval: 10_000 });
 export const useJobs = () => useQuery({ queryKey: ["jobs"], queryFn: api.jobs, refetchInterval: 4_000 });
+export const useTreasury = () => useQuery({ queryKey: ["treasury"], queryFn: api.treasury, refetchInterval: 15_000 });
 
 /** Paper mode says so in its setup warnings; used only to explain who may sign. */
 export function usePaperMode(): boolean {
