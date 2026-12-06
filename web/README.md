@@ -41,7 +41,9 @@ npm run build      # typecheck, then a static site in dist/
 npm run preview
 ```
 
-`dist/` is a single-page app. The Etherate API serves it with its pages; on another static host, send unknown paths to `index.html` so links like `/jobs/<id>` load, and set `VITE_API_URL`.
+`dist/` is a single-page app. The Etherate API serves it with its pages, so most setups need nothing else.
+
+To host the app on its own, for example on Vercel: import the repo, set the root directory to `web` (the Vite preset builds it, and `vercel.json` sends unknown paths to `index.html` so links like `/jobs/<id>` load), and set `VITE_API_URL` to the server's public address, such as its tunnel. Don't set `VITE_API_TOKEN` there: everyone who opens the app could read it. The app's requests carry `ngrok-skip-browser-warning`, so a free ngrok tunnel answers them with JSON rather than its warning page. While the server is offline, the app says so and points to `npm run paper`.
 
 ## Screens
 
