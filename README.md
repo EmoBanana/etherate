@@ -85,14 +85,17 @@ cp .env.example .env          # fill in the account, key, owner and models
 ollama pull gemma4            # the planner; set Ollama's context length to 16k or more (app settings, or OLLAMA_CONTEXT_LENGTH=16384)
 npm run setup                 # USDC association, audit topic, seller, jury, escrow and treasury accounts
 npm run doctor                # checks models, facilitator, pools, prices and balances
-npm start                     # sellers, jury and the API on http://localhost:8787
+npm run web:build             # once: builds the web app, which the API then serves
+npm start                     # sellers, jury, the API and the web app on http://localhost:8787
 ```
 
-Then, in a second terminal:
+Open <http://localhost:8787>, write a goal, read the card and sign once with the owner wallet in MetaMask. Or, from a second terminal:
 
 ```bash
 npm run job -- "Move 30 HBAR into USDC over the next 10 minutes. Consult the sellers first."
 ```
+
+To share it, point a tunnel at port 8787, set `PUBLIC_URL` to the tunnel's address and `API_TOKEN` to a secret, and restart. Through the link anyone can watch jobs, sellers and receipts; starting or stopping a job there needs the token, while this machine itself doesn't.
 
 Test HBAR: <https://portal.hedera.com/faucet>. Test USDC (sellers are paid in it): <https://faucet.circle.com>, network Hedera Testnet. `npm run pools` shows which SaucerSwap testnet pools exist and how deep they are.
 
@@ -109,11 +112,12 @@ Start the sellers with `GREEDY_SELLER=forecast npm start`: the forecast seller d
 The frontend is in [`web/`](web): write a goal, watch the drafts and the jury, read the card, sign once with MetaMask, then follow the run, the refusals, the settlement and the receipts.
 
 ```bash
-npm run paper                            # or npm start
-cd web && npm install && npm run dev     # http://localhost:5173
+npm run web:build     # once, and after changing web/
+npm run paper         # or npm start: the app is on http://localhost:8787
+npm run web:dev       # while working on it: live reload on http://localhost:5173, against the API on 8787
 ```
 
-Set `VITE_API_URL` if the API is not on `http://localhost:8787`. More in [web/README.md](web/README.md).
+The API serves the built app from `web/dist`, its pages included (`/jobs/<id>` opens the app in a browser and returns JSON to the app). More in [web/README.md](web/README.md).
 
 ## Develop
 

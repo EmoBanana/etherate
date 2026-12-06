@@ -6,14 +6,19 @@ The frontend: write a goal, watch the agent draft and dry-run its program, read 
 
 ## Run it
 
-```bash
-# terminal 1, in the repo root: the API with nothing moving and no keys
-npm run paper
+The API serves the built app, so one address is the whole demo:
 
-# terminal 2
-cd web
-npm install
-npm run dev        # http://localhost:5173
+```bash
+# in the repo root
+npm run web:build  # once, and after changing web/
+npm run paper      # or npm start; open http://localhost:8787
+```
+
+While working on the app, run it with live reload instead:
+
+```bash
+npm run paper      # terminal 1, in the repo root: the API with nothing moving and no keys
+npm run web:dev    # terminal 2: http://localhost:5173
 ```
 
 Paper mode lets any wallet sign. Switch the backend to `npm start` for the real thing; nothing here changes.
@@ -24,10 +29,10 @@ Copy `.env.example` to `.env.local`:
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `VITE_API_URL` | `http://localhost:8787` | The Etherate API |
+| `VITE_API_URL` | the server that served the app; `http://localhost:8787` in `npm run dev` | The Etherate API |
 | `VITE_API_TOKEN` | none | Sent as `authorization: Bearer <token>` on `POST /jobs` and `POST /jobs/:id/cancel`, for a backend with `API_TOKEN` set |
 
-Every `VITE_` value is compiled into the bundle, so anyone who loads the built app can read the token.
+Every `VITE_` value is compiled into the bundle, so anyone who loads the built app can read the token. Leave it unset when the API serves the app: requests from the server's own machine don't need the token, and visitors through a tunnel can watch without it.
 
 ## Build
 
@@ -36,7 +41,7 @@ npm run build      # typecheck, then a static site in dist/
 npm run preview
 ```
 
-`dist/` is a single-page app: on a static host, send unknown paths to `index.html` so links like `/jobs/<id>` load.
+`dist/` is a single-page app. The Etherate API serves it with its pages; on another static host, send unknown paths to `index.html` so links like `/jobs/<id>` load, and set `VITE_API_URL`.
 
 ## Screens
 
