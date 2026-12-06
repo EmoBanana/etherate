@@ -3,7 +3,11 @@ import { join } from "node:path";
 import { modelFromEnv, type ModelConfig } from "./agent/models.js";
 import type { Network } from "./core/assets.js";
 
-/** Load KEY=VALUE lines from a .env file into process.env, without overriding what is already set. */
+/**
+ * Load KEY=VALUE lines from a .env file into process.env, without overriding what
+ * is already set. Empty values are skipped, so a blank `KEY=` left from the example
+ * never hides a value set elsewhere in the file.
+ */
 export function loadEnvFile(path = ".env"): void {
   if (!existsSync(path)) return;
   for (const raw of readFileSync(path, "utf8").split(/\r?\n/)) {
@@ -13,8 +17,8 @@ export function loadEnvFile(path = ".env"): void {
     if (i < 1) continue;
     const key = line.slice(0, i).trim();
     let value = line.slice(i + 1).trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
-    if (process.env[key] === undefined) process.env[key] = value;
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1).trim();
+    if (value && process.env[key] === undefined) process.env[key] = value;
   }
 }
 

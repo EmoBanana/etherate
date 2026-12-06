@@ -76,11 +76,17 @@ if (!argv.includes("--write")) {
   console.log(`\n${diffs.size} name(s) need records. Set them in the ENS app, or run npm run ens -- --write with ENS_OWNER_KEY set.`);
   process.exit(0);
 }
-const key = process.env.ENS_OWNER_KEY;
-if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) {
-  console.error("\nSet ENS_OWNER_KEY to the 0x private key of the Sepolia account that owns these names (testnet only).");
+// MetaMask shows private keys without the 0x; take either.
+const raw = (process.env.ENS_OWNER_KEY ?? "").trim();
+if (!raw) {
+  console.error("\nENS_OWNER_KEY is empty: set it in .env to the private key of the Sepolia account that owns these names (testnet only).");
   process.exit(1);
 }
+if (!/^(0x)?[0-9a-fA-F]{64}$/.test(raw)) {
+  console.error(`\nENS_OWNER_KEY doesn't look like a private key: expected 64 hex characters (with or without 0x), got ${raw.length} characters.`);
+  process.exit(1);
+}
+const key = raw.startsWith("0x") ? raw : `0x${raw}`;
 for (const [name, records] of diffs) {
   try {
     const r = await writeEnsRecords({ rpcUrl: cfg.ensRpcUrl, ownerKey: key as `0x${string}`, name, records });
