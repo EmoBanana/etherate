@@ -1,4 +1,5 @@
-import { Link, Route, Routes } from "react-router";
+import { Link, Route, Routes, useLocation } from "react-router";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { useTitle } from "./lib/useTitle";
 import { Dashboard } from "./pages/Dashboard";
@@ -10,18 +11,21 @@ import { Status } from "./pages/Status";
 import { Treasury } from "./pages/Treasury";
 
 export function App() {
+  const { pathname } = useLocation();
   return (
     <Layout>
-      <Routes>
-        <Route path="/" element={<NewJob />} />
-        <Route path="/jobs" element={<Jobs />} />
-        <Route path="/jobs/:id" element={<JobPage />} />
-        <Route path="/sellers" element={<Sellers />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/treasury" element={<Treasury />} />
-        <Route path="/status" element={<Status />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <ErrorBoundary resetKey={pathname}>
+        <Routes>
+          <Route path="/" element={<NewJob />} />
+          <Route path="/jobs" element={<Jobs />} />
+          <Route path="/jobs/:id" element={<JobPage />} />
+          <Route path="/sellers" element={<Sellers />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/treasury" element={<Treasury />} />
+          <Route path="/status" element={<Status />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </ErrorBoundary>
     </Layout>
   );
 }
